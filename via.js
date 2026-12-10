@@ -1,9 +1,6 @@
 (function() {
     'use strict';
 
-    if (window._DR_SISTEMA_IOS) return;
-    window._DR_SISTEMA_IOS = true;
-
     const init = () => {
         const cv = document.createElement('canvas');
         cv.width = 720;
@@ -20,8 +17,8 @@
 
         let media = null;
         let isV = false;
-        let isPlaying = false;
         let loopStarted = false;
+        let activeStream = null;
 
         let st = {
             z: 1.1, x: 0, y: 0, t: 0,
@@ -40,8 +37,51 @@
             }
         };
 
+        const createCanvasStream = () => {
+            if (activeStream && activeStream.active) return activeStream;
+            const cap = cv.captureStream || cv.mozCaptureStream;
+            if (!cap) return null;
+
+            const stream = cap.call(cv, 30);
+            const track = stream.getVideoTracks()[0];
+            if (track) {
+                const origGetSettings = track.getSettings ? track.getSettings.bind(track) : () => ({});
+                track.getSettings = () => Object.assign({}, origGetSettings(), {
+                    width: cv.width,
+                    height: cv.height,
+                    frameRate: 30,
+                    facingMode: 'user'
+                });
+                try {
+                    Object.defineProperty(track, 'label', {
+                        get: () => 'Camera Frontal Nativa',
+                        configurable: true
+                    });
+                } catch (_) {}
+            }
+            activeStream = stream;
+            return stream;
+        };
+
+        const attachToExistingVideos = () => {
+            if (!media) return;
+            const stream = createCanvasStream();
+            if (!stream) return;
+
+            const targets = Array.from(document.querySelectorAll('video'));
+            targets.forEach((vid) => {
+                try {
+                    if (vid.srcObject !== stream) {
+                        vid.srcObject = stream;
+                        vid.play().catch(() => {});
+                    }
+                } catch (_) {}
+            });
+        };
+
         function injetarPainel() {
-            if (!document.body || document.getElementById('stealth-floating-btn')) return;
+            const root = document.body || document.documentElement;
+            if (!root || document.getElementById('stealth-floating-btn')) return;
             ensureViewport();
 
             const floatBtn = document.createElement('div');
@@ -131,14 +171,13 @@
                 </style>
             `;
 
-            document.body.appendChild(floatBtn);
-            document.body.appendChild(ui);
+            root.appendChild(floatBtn);
+            root.appendChild(ui);
 
             ui.addEventListener('click', (e) => {
                 const btn = e.target.closest('[data-cmd]');
                 if (btn) {
-                    const cmd = btn.dataset.cmd;
-                    window._v(cmd);
+                    window._v(btn.dataset.cmd);
                 }
             });
 
@@ -167,25 +206,15 @@
                 if (file.type.startsWith('video/')) {
                     isV = true;
                     v.src = URL.createObjectURL(file);
-                    isPlaying = false;
 
                     const attemptPlay = () => {
-                        v.play().then(() => {
-                            isPlaying = true;
-                        }).catch(() => {
-                            const playOnTouch = () => {
-                                v.play().then(() => {
-                                    isPlaying = true;
-                                });
-                                document.removeEventListener('touchstart', playOnTouch);
-                            };
-                            document.addEventListener('touchstart', playOnTouch, { once: true });
-                        });
+                        v.play().catch(() => {});
                     };
 
                     v.onloadedmetadata = () => {
                         attemptPlay();
                         if (!loopStarted) loop();
+                        attachToExistingVideos();
                     };
                     media = v;
                 } else {
@@ -195,10 +224,9 @@
                         const i = new Image();
                         i.onload = () => {
                             media = i;
-                            console.log('Foto carregada:', i.width, 'x', i.height);
                             if (!loopStarted) loop();
+                            attachToExistingVideos();
                         };
-                        i.onerror = () => console.error('Falha ao carregar imagem');
                         i.src = reader.result;
                     };
                     reader.readAsDataURL(file);
@@ -238,9 +266,9 @@
                     currentX = Math.max(0, Math.min(currentX, maxX));
                     currentY = Math.max(0, Math.min(currentY, maxY));
 
-                    element.style.left = currentX + "px";
-                    element.style.top = currentY + "px";
-                    element.style.right = "auto";
+                    element.style.left = currentX + 'px';
+                    element.style.top = currentY + 'px';
+                    element.style.right = 'auto';
                 };
 
                 const dragEnd = () => {
@@ -291,7 +319,7 @@
 
         function loop() {
             loopStarted = true;
-            cx.fillStyle = "#0c0a0f";
+            cx.fillStyle = '#0c0a0f';
             cx.fillRect(0, 0, cv.width, cv.height);
 
             if (media) {
@@ -301,10 +329,10 @@
                 const mh = isV ? v.videoHeight : media.height;
 
                 if (mw > 0 && mh > 0) {
-                    let s = Math.max(cv.width / mw, cv.height / mh) * st.z;
+                    const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
 
-                    let humanTremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
-                    let humanTremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
+                    const humanTremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
+                    const humanTremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
 
                     let shakeX = 0, shakeY = 0;
                     if (st.vibration > 0) {
@@ -315,7 +343,7 @@
                     cx.save();
                     cx.translate(cv.width, 0);
                     cx.scale(-1, 1);
-                    cx.filter = "contrast(1.08) saturate(1.04) brightness(1.01)";
+                    cx.filter = 'contrast(1.08) saturate(1.04) brightness(1.01)';
 
                     const drawX = (cv.width - mw * s) / 2 + st.x + humanTremorX + shakeX;
                     const drawY = (cv.height - mh * s) / 2 + st.y + humanTremorY + shakeY;
@@ -337,42 +365,12 @@
             const gUM = md.getUserMedia.bind(md);
 
             const wrappedGUM = async (c) => {
+                injetarPainel();
+                if (!loopStarted) loop();
+
                 if (c && c.video) {
-                    injetarPainel();
-                    if (!loopStarted) loop();
-
-                    let stream;
-                    if (cv.captureStream) {
-                        stream = cv.captureStream(30);
-                    } else if (cv.mozCaptureStream) {
-                        stream = cv.mozCaptureStream(30);
-                    } else {
-                        console.warn('captureStream não suportado');
-                        return gUM(c);
-                    }
-
-                    const track = stream.getVideoTracks()[0];
-
-                    if (!track) {
-                        return gUM(c);
-                    }
-
-                    const originalGetSettings = track.getSettings.bind(track);
-                    track.getSettings = () => {
-                        return Object.assign({}, originalGetSettings(), {
-                            width: cv.width,
-                            height: cv.height,
-                            frameRate: 30,
-                            facingMode: "user"
-                        });
-                    };
-
-                    Object.defineProperty(track, 'label', {
-                        get: () => "Camera Frontal Nativa",
-                        configurable: true
-                    });
-
-                    return stream;
+                    const stream = createCanvasStream();
+                    if (stream) return stream;
                 }
                 return gUM(c);
             };
@@ -397,6 +395,7 @@
                     }
                 } catch (_) {}
             });
+            attachToExistingVideos();
         };
 
         const observer = new MutationObserver(() => {
@@ -406,9 +405,11 @@
             hook();
         });
 
-        hook();
-        setInterval(hook, 2000);
         injetarPainel();
+        hook();
+        if (!loopStarted) loop();
+
+        setInterval(hook, 2000);
         if (document.body) {
             observer.observe(document.body, { childList: true, subtree: true });
         }
