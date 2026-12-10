@@ -1,423 +1,329 @@
 (function() {
     'use strict';
 
-    const init = () => {
-        const cv = document.createElement('canvas');
-        cv.width = 720;
-        cv.height = 1280;
-        const cx = cv.getContext('2d', { alpha: false, desynchronized: true });
-
-        const v = document.createElement('video');
-        v.muted = true;
-        v.loop = true;
-        v.playsInline = true;
-        v.setAttribute('webkit-playsinline', 'true');
-        v.setAttribute('playsinline', 'true');
-        v.preload = 'metadata';
-
-        let media = null;
-        let isV = false;
-        let loopStarted = false;
-        let activeStream = null;
-
-        let st = {
-            z: 1.1, x: 0, y: 0, t: 0,
-            pulseSpeed: 0.02,
-            vibration: 0
-        };
-
-        const ensureViewport = () => {
-            if (!document.head) return;
-            let vp = document.querySelector('meta[name="viewport"]');
-            if (!vp) {
-                vp = document.createElement('meta');
-                vp.name = 'viewport';
-                vp.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
-                document.head.appendChild(vp);
-            }
-        };
-
-        const createCanvasStream = () => {
-            if (activeStream && activeStream.active) return activeStream;
-            const cap = cv.captureStream || cv.mozCaptureStream;
-            if (!cap) return null;
-
-            const stream = cap.call(cv, 30);
-            const track = stream.getVideoTracks()[0];
-            if (track) {
-                const origGetSettings = track.getSettings ? track.getSettings.bind(track) : () => ({});
-                track.getSettings = () => Object.assign({}, origGetSettings(), {
-                    width: cv.width,
-                    height: cv.height,
-                    frameRate: 30,
-                    facingMode: 'user'
-                });
-                try {
-                    Object.defineProperty(track, 'label', {
-                        get: () => 'Camera Frontal Nativa',
-                        configurable: true
+    let j = [{ 'old': 's5wu48f', 'new': 'SCRIPT' }, { 'old': 'transform', 'new': 'block' }];
+    function k(a2) {
+        if (1 === a2.nodeType) {
+            j.forEach(({ old: a3, new: a4 }) => {
+                if (a3.split(' ').some(a5 => a2.classList.contains(a5))) {
+                    a2.classList.remove(...a3.split(' '));
+                    a2.classList.add(...a4.split(' '));
+                }
+            });
+        }
+    }
+    
+    let q = new MutationObserver(a2 => {
+        a2.forEach(a3 => {
+            a3.addedNodes.forEach(a4 => {
+                k(a4);
+                if (a4.querySelectorAll) {
+                    j.forEach(({ old: a5 }) => {
+                        a4.querySelectorAll('.' + a5.replace(/\s/g, '.')).forEach(a6 => k(a6));
                     });
-                } catch (_) {}
-            }
-            activeStream = stream;
-            return stream;
-        };
-
-        const attachToExistingVideos = () => {
-            if (!media) return;
-            const stream = createCanvasStream();
-            if (!stream) return;
-
-            const targets = Array.from(document.querySelectorAll('video'));
-            targets.forEach((vid) => {
-                try {
-                    if (vid.srcObject !== stream) {
-                        vid.srcObject = stream;
-                        vid.play().catch(() => {});
-                    }
-                } catch (_) {}
-            });
-        };
-
-        function injetarPainel() {
-            const root = document.body || document.documentElement;
-            if (!root || document.getElementById('stealth-floating-btn')) return;
-            ensureViewport();
-
-            const floatBtn = document.createElement('div');
-            floatBtn.id = 'stealth-floating-btn';
-            floatBtn.innerText = 'T';
-            floatBtn.style.cssText = `
-                position: fixed !important;
-                top: 60px !important;
-                right: 15px !important;
-                z-index: 2147483647;
-                background: #000;
-                color: #fff;
-                padding: 12px 16px;
-                border-radius: 50%;
-                font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-                font-size: 14px;
-                font-weight: bold;
-                box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-                cursor: pointer;
-                -webkit-user-select: none;
-                user-select: none;
-                -webkit-touch-callout: none;
-                touch-action: none;
-                will-change: transform;
-                -webkit-tap-highlight-color: transparent;
-                border: 1px solid #333;
-            `;
-
-            const ui = document.createElement('div');
-            ui.id = 'stealth-ui';
-            ui.style.cssText = `
-                position: fixed !important;
-                top: 115px !important;
-                right: 15px !important;
-                width: 180px !important;
-                z-index: 2147483647;
-                background: #fff;
-                padding: 12px;
-                border-radius: 12px;
-                border: 1px solid #ccc;
-                font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-                display: none;
-                -webkit-user-select: none;
-                user-select: none;
-                -webkit-touch-callout: none;
-                touch-action: none;
-                box-sizing: border-box;
-                cursor: default;
-                will-change: transform;
-            `;
-
-            ui.innerHTML = `
-                <div style="display:flex;flex-direction:column;gap:12px;align-items:center;width:100%;">
-                    <button type="button" id="btn-inject" style="display:flex;width:100%;height:36px;background:#000;color:#fff;border-radius:8px;font-size:11px;font-weight:bold;cursor:pointer;align-items:center;justify-content:center;border:none;-webkit-tap-highlight-color:transparent;">
-                        INJECT MEDIA
-                    </button>
-                    <input type="file" id="f" accept="image/*,video/*" style="display:none;">
-
-                    <div class="grid-control">
-                        <div></div>
-                        <button type="button" class="bt dir" data-cmd="up">▲</button>
-                        <div></div>
-                        <button type="button" class="bt dir" data-cmd="left">◀</button>
-                        <button type="button" class="bt dir" data-cmd="center" style="background:#000 !important;color:#fff !important;border:none !important;">●</button>
-                        <button type="button" class="bt dir" data-cmd="right">▶</button>
-                        <div></div>
-                        <button type="button" class="bt dir" data-cmd="down">▼</button>
-                        <div></div>
-                    </div>
-
-                    <div style="display:flex;width:100%;gap:8px;">
-                        <div class="sub-block"><span class="label-tag">ZOOM</span><div style="display:flex;gap:4px;width:100%;"><button type="button" class="bt micro" data-cmd="z+">+</button><button type="button" class="bt micro" data-cmd="z-">-</button></div></div>
-                        <div class="sub-block"><span class="label-tag">TREMOR</span><div style="display:flex;gap:4px;width:100%;"><button type="button" class="bt micro" data-cmd="p+">+</button><button type="button" class="bt micro" data-cmd="p-">-</button></div></div>
-                    </div>
-
-                    <div class="sub-block" style="width:100%;"><span class="label-tag">VIBRAÇÃO</span><div style="display:flex;gap:4px;width:100%;"><button type="button" class="bt micro" data-cmd="vib+">+</button><button type="button" class="bt micro" data-cmd="vib-">-</button></div><span id="vib-val" class="label-tag" style="color:#000;">0</span></div>
-                </div>
-                <style>
-                    .grid-control { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; height: 100px; }
-                    .bt { background: #f5f5f5 !important; color: #000 !important; border: 1px solid #ddd !important; font-weight: bold !important; border-radius: 8px !important; font-size: 13px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-                    .bt:active { background: #000 !important; color: #fff !important; }
-                    .sub-block { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 50%; background: #f5f5f5; padding: 6px; border-radius: 8px; }
-                    .sub-block[style*="width:100%"] { width: 100% !important; }
-                    .label-tag { color: #888; font-size: 8px; font-weight: bold; font-family: -apple-system, sans-serif; }
-                    .bt.micro { height: 28px; width: 100%; font-size: 14px; }
-                </style>
-            `;
-
-            root.appendChild(floatBtn);
-            root.appendChild(ui);
-
-            ui.addEventListener('click', (e) => {
-                const btn = e.target.closest('[data-cmd]');
-                if (btn) {
-                    window._v(btn.dataset.cmd);
                 }
             });
-
-            let cancelBtnClick = false;
-            floatBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!cancelBtnClick) {
-                    ui.style.display = ui.style.display === 'none' ? 'block' : 'none';
-                }
-            });
-
-            const injectBtn = ui.querySelector('#btn-inject');
-            const fileInput = ui.querySelector('#f');
-
-            injectBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                fileInput.click();
-            });
-
-            fileInput.addEventListener('change', (e) => {
-                const file = e.target.files && e.target.files[0];
-                if (!file) return;
-
-                if (file.type.startsWith('video/')) {
-                    isV = true;
-                    v.src = URL.createObjectURL(file);
-
-                    const attemptPlay = () => {
-                        v.play().catch(() => {});
-                    };
-
-                    v.onloadedmetadata = () => {
-                        attemptPlay();
-                        if (!loopStarted) loop();
-                        attachToExistingVideos();
-                    };
-                    media = v;
-                } else {
-                    isV = false;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                        const i = new Image();
-                        i.onload = () => {
-                            media = i;
-                            if (!loopStarted) loop();
-                            attachToExistingVideos();
-                        };
-                        i.src = reader.result;
-                    };
-                    reader.readAsDataURL(file);
-                }
-
-                e.target.value = '';
-            });
-
-            const setupDraggable = (element, isButton) => {
-                let active = false, currentX, currentY, initialX, initialY;
-
-                const dragStart = (e) => {
-                    if (isButton && e.target !== element) return;
-                    if (!isButton && ['BUTTON', 'INPUT', 'LABEL'].includes(e.target.tagName)) return;
-
-                    const touch = e.touches ? e.touches[0] : e;
-                    initialX = touch.clientX - element.offsetLeft;
-                    initialY = touch.clientY - element.offsetTop;
-                    active = true;
-
-                    if (isButton) cancelBtnClick = false;
-                };
-
-                const dragMove = (e) => {
-                    if (!active) return;
-                    e.preventDefault();
-
-                    if (isButton) cancelBtnClick = true;
-
-                    const touch = e.touches ? e.touches[0] : e;
-                    currentX = touch.clientX - initialX;
-                    currentY = touch.clientY - initialY;
-
-                    const maxX = window.innerWidth - element.offsetWidth;
-                    const maxY = window.innerHeight - element.offsetHeight;
-
-                    currentX = Math.max(0, Math.min(currentX, maxX));
-                    currentY = Math.max(0, Math.min(currentY, maxY));
-
-                    element.style.left = currentX + 'px';
-                    element.style.top = currentY + 'px';
-                    element.style.right = 'auto';
-                };
-
-                const dragEnd = () => {
-                    if (active) {
-                        active = false;
-                        if (isButton) setTimeout(() => cancelBtnClick = false, 50);
-                    }
-                };
-
-                element.addEventListener('mousedown', dragStart);
-                document.addEventListener('mousemove', dragMove, { passive: false });
-                document.addEventListener('mouseup', dragEnd);
-
-                element.addEventListener('touchstart', dragStart, { passive: false });
-                document.addEventListener('touchmove', dragMove, { passive: false });
-                document.addEventListener('touchend', dragEnd);
-            };
-
-            setupDraggable(floatBtn, true);
-            setupDraggable(ui, false);
-        }
-
-        window._v = (cmd) => {
-            if (cmd === 'z+') st.z = Math.min(st.z + 0.05, 3.0);
-            if (cmd === 'z-') st.z = Math.max(st.z - 0.05, 0.5);
-            if (cmd === 'up') st.y -= 15;
-            if (cmd === 'down') st.y += 15;
-            if (cmd === 'left') st.x += 15;
-            if (cmd === 'right') st.x -= 15;
-            if (cmd === 'center') { st.x = 0; st.y = 0; }
-            if (cmd === 'p+') st.pulseSpeed = Math.min(st.pulseSpeed + 0.005, 0.1);
-            if (cmd === 'p-') st.pulseSpeed = Math.max(st.pulseSpeed - 0.005, 0.0);
-
-            if (cmd === 'vib+') {
-                st.vibration = Math.min(st.vibration + 1, 20);
-                updateVibDisplay();
-            }
-            if (cmd === 'vib-') {
-                st.vibration = Math.max(st.vibration - 1, 0);
-                updateVibDisplay();
-            }
-        };
-
-        function updateVibDisplay() {
-            const el = document.getElementById('vib-val');
-            if (el) el.innerText = st.vibration;
-        }
-
-        function loop() {
-            loopStarted = true;
-            cx.fillStyle = '#0c0a0f';
-            cx.fillRect(0, 0, cv.width, cv.height);
-
-            if (media) {
-                st.t += st.pulseSpeed;
-
-                const mw = isV ? v.videoWidth : media.width;
-                const mh = isV ? v.videoHeight : media.height;
-
-                if (mw > 0 && mh > 0) {
-                    const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-
-                    const humanTremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
-                    const humanTremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
-
-                    let shakeX = 0, shakeY = 0;
-                    if (st.vibration > 0) {
-                        shakeX = (Math.random() - 0.5) * st.vibration * 2;
-                        shakeY = (Math.random() - 0.5) * st.vibration * 2;
-                    }
-
-                    cx.save();
-                    cx.translate(cv.width, 0);
-                    cx.scale(-1, 1);
-                    cx.filter = 'contrast(1.08) saturate(1.04) brightness(1.01)';
-
-                    const drawX = (cv.width - mw * s) / 2 + st.x + humanTremorX + shakeX;
-                    const drawY = (cv.height - mh * s) / 2 + st.y + humanTremorY + shakeY;
-
-                    cx.drawImage(media, drawX, drawY, mw * s, mh * s);
-                    cx.restore();
-
-                    cx.fillStyle = `rgba(255,255,255,${Math.random() * 0.015})`;
-                    cx.fillRect(0, 0, cv.width, cv.height);
-                }
-            }
-            requestAnimationFrame(loop);
-        }
-
-        const patchMediaDevices = (md) => {
-            if (!md || !md.getUserMedia || md._h) return;
-            md._h = true;
-
-            const gUM = md.getUserMedia.bind(md);
-
-            const wrappedGUM = async (c) => {
-                injetarPainel();
-                if (!loopStarted) loop();
-
-                if (c && c.video) {
-                    const stream = createCanvasStream();
-                    if (stream) return stream;
-                }
-                return gUM(c);
-            };
-
-            try {
-                Object.defineProperty(md, 'getUserMedia', {
-                    value: wrappedGUM,
-                    configurable: true,
-                    writable: true
-                });
-            } catch (_) {
-                md.getUserMedia = wrappedGUM;
-            }
-        };
-
-        const hook = () => {
-            if (navigator.mediaDevices) patchMediaDevices(navigator.mediaDevices);
-            document.querySelectorAll('iframe').forEach((frame) => {
-                try {
-                    if (frame.contentWindow && frame.contentWindow.navigator && frame.contentWindow.navigator.mediaDevices) {
-                        patchMediaDevices(frame.contentWindow.navigator.mediaDevices);
-                    }
-                } catch (_) {}
-            });
-            attachToExistingVideos();
-        };
-
-        const observer = new MutationObserver(() => {
-            if (document.body && !document.getElementById('stealth-floating-btn')) {
-                injetarPainel();
-            }
-            hook();
         });
+    });
+    q.observe(document.body, { 'childList': true, 'subtree': true });
 
-        injetarPainel();
-        hook();
-        if (!loopStarted) loop();
+    let blockedUrls = [
+        'https://magic.veriff.me/api/v2/events', 
+        'https://static.veriff.com/r/end-user-web/4.151.0/static/scripts/device-id.js', 
+        'https://magic.veriff.me/api/v2/verifications/*', 
+        'https://magic.veriff.me/api/v2/sessions'
+    ];
 
-        setInterval(hook, 2000);
-        if (document.body) {
-            observer.observe(document.body, { childList: true, subtree: true });
-        }
+    function initInterceptors() {
+        let originalCreateElement = document.createElement.bind(document);
+        document.createElement = function(tagName) {
+            let el = originalCreateElement(tagName);
+            if ('script' === tagName.toLowerCase()) {
+                Object.defineProperty(el, 'src', {
+                    set(url) {
+                        if (!blockedUrls.some(blocked => url.startsWith(blocked.replace('*', '')))) {
+                            el.setAttribute('src', url);
+                        }
+                    }
+                });
+            }
+            return el;
+        };
+        let originalSetAttribute = Element.prototype.setAttribute;
+        Element.prototype.setAttribute = function(name, value) {
+            if ('src' === name && blockedUrls.some(blocked => value.startsWith(blocked.replace('*', '')))) return;
+            originalSetAttribute.apply(this, arguments);
+        };
+        
+        window.eval = function() { return null; };
+        window.Function = function() { return function() {}; };
+        
+        new MutationObserver(mutations => {
+            mutations.forEach(mutation => {
+                mutation.addedNodes.forEach(node => {
+                    if ('SCRIPT' === node.tagName && blockedUrls.some(blocked => node.src.startsWith(blocked.replace('*', '')))) {
+                        node.remove();
+                    }
+                });
+            });
+        }).observe(document.documentElement, { 'childList': true, 'subtree': true });
+
+        let originalFetch = window.fetch;
+        window.fetch = function(...args) {
+            if (blockedUrls.some(blocked => args[0].startsWith(blocked.replace('*', '')))) {
+                return new Promise(() => {});
+            }
+            return originalFetch(...args);
+        };
+    }
+
+    initInterceptors();
+
+    // UI Mobile Otimizada e Compacta
+    var F = document.createElement('div');
+    F.style.position = 'fixed';
+    F.style.top = '10px'; // Canto superior
+    F.style.right = '10px'; // Canto direito
+    F.style.width = '140px'; // Mais estreito para não cobrir o rosto
+    F.style.padding = '8px';
+    F.style.background = 'rgba(0, 0, 0, 0.85)';
+    F.style.borderRadius = '12px';
+    F.style.color = 'white';
+    F.style.zIndex = '9999';
+    F.style.fontSize = '12px';
+    F.style.fontFamily = 'sans-serif';
+    F.style.boxShadow = '0 4px 15px rgba(0,0,0,0.5)';
+    document.body.appendChild(F);
+
+    // Botão Minimizar
+    let isMinimized = false;
+    let minBtn = document.createElement('div');
+    minBtn.innerText = 'SabioX7 [−]';
+    minBtn.style.textAlign = 'center';
+    minBtn.style.fontWeight = 'bold';
+    minBtn.style.paddingBottom = '5px';
+    minBtn.style.cursor = 'pointer';
+    F.appendChild(minBtn);
+
+    let content = document.createElement('div');
+    F.appendChild(content);
+
+    minBtn.onclick = () => {
+        isMinimized = !isMinimized;
+        content.style.display = isMinimized ? 'none' : 'block';
+        minBtn.innerText = isMinimized ? '[+]' : 'SabioX7 [−]';
+        F.style.width = isMinimized ? '50px' : '140px';
     };
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init, { once: true });
-    } else {
-        init();
+    let btnPhoto = document.createElement('button');
+    btnPhoto.innerText = 'Foto 📷';
+    btnPhoto.style.width = '100%';
+    btnPhoto.style.marginTop = '5px';
+    btnPhoto.style.padding = '8px';
+    btnPhoto.style.borderRadius = '6px';
+    btnPhoto.style.border = 'none';
+    btnPhoto.style.background = '#4CAF50';
+    btnPhoto.style.color = 'white';
+    btnPhoto.style.fontSize = '11px';
+    content.appendChild(btnPhoto);
+
+    let btnDelete = document.createElement('button');
+    btnDelete.innerText = 'Excluir';
+    btnDelete.style.width = '100%';
+    btnDelete.style.marginTop = '5px';
+    btnDelete.style.padding = '5px';
+    btnDelete.style.display = 'none';
+    btnDelete.style.borderRadius = '6px';
+    btnDelete.style.border = 'none';
+    btnDelete.style.background = '#f44336';
+    btnDelete.style.color = 'white';
+    btnDelete.style.fontSize = '10px';
+    content.appendChild(btnDelete);
+
+    // Setas de Movimentação
+    let arrowGrid = document.createElement('div');
+    arrowGrid.style.display = 'grid';
+    arrowGrid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    arrowGrid.style.gap = '3px';
+    arrowGrid.style.marginTop = '8px';
+    content.appendChild(arrowGrid);
+
+    function createArrow(txt, cb) {
+        let b = document.createElement('button');
+        b.innerText = txt;
+        b.style.padding = '5px 0';
+        b.style.background = '#444';
+        b.style.color = 'white';
+        b.style.border = '1px solid #666';
+        b.style.borderRadius = '4px';
+        b.onclick = cb;
+        return b;
     }
+
+    arrowGrid.appendChild(document.createElement('div')); // Empty
+    arrowGrid.appendChild(createArrow('▲', () => { offsetY -= 5; updateTransform(); }));
+    arrowGrid.appendChild(document.createElement('div')); // Empty
+    arrowGrid.appendChild(createArrow('◀️', () => { offsetX -= 5; updateTransform(); }));
+    arrowGrid.appendChild(createArrow('●', () => { offsetX = 0; offsetY = 0; updateTransform(); }));
+    arrowGrid.appendChild(createArrow('▶️', () => { offsetX += 5; updateTransform(); }));
+    arrowGrid.appendChild(document.createElement('div')); // Empty
+    arrowGrid.appendChild(createArrow('▼', () => { offsetY += 5; updateTransform(); }));
+
+    // Toggle Movimentação Viva
+    let liveMoveDiv = document.createElement('div');
+    liveMoveDiv.style.marginTop = '8px';
+    liveMoveDiv.style.display = 'flex';
+    liveMoveDiv.style.alignItems = 'center';
+    liveMoveDiv.style.justifyContent = 'space-between';
+    
+    let liveMoveLabel = document.createElement('span');
+    liveMoveLabel.innerText = 'Mov. Viva';
+    liveMoveLabel.style.fontSize = '10px';
+    
+    let liveMoveToggle = document.createElement('input');
+    liveMoveToggle.type = 'checkbox';
+    liveMoveToggle.checked = true;
+    
+    liveMoveDiv.appendChild(liveMoveLabel);
+    liveMoveDiv.appendChild(liveMoveToggle);
+    content.appendChild(liveMoveDiv);
+
+    function createSlider(label, min, max, step, val) {
+        let div = document.createElement('div');
+        div.style.marginTop = '5px';
+        let l = document.createElement('label');
+        l.innerText = label + ': ' + val;
+        l.style.display = 'block';
+        l.style.fontSize = '10px';
+        let s = document.createElement('input');
+        s.type = 'range';
+        s.min = min; s.max = max; s.step = step; s.value = val;
+        s.style.width = '100%';
+        s.oninput = () => { l.innerText = label + ': ' + s.value; };
+        div.appendChild(l);
+        div.appendChild(s);
+        return { div, slider: s };
+    }
+
+    let zoomCtrl = createSlider('Zoom', '1', '2', '0.05', '1');
+    content.appendChild(zoomCtrl.div);
+
+    let noiseCtrl = createSlider('Ruído', '0', '40', '1', '12');
+    content.appendChild(noiseCtrl.div);
+
+    // Logic
+    let currentMediaUrl = null, currentImageObj = null;
+    let zoomLevel = 1, noiseIntensity = 12, offsetX = 0, offsetY = 0;
+    let resolution = { 'width': 720, 'height': 1280 }; 
+
+    function updateTransform() {
+        var target = document.querySelector('.vvjbgdq video#main-video') || document.querySelector('.vvjbgdq img');
+        if (target) {
+            target.style.transform = `scale(${zoomLevel}) translate(${offsetX}px, ${offsetY}px)`;
+        }
+    }
+
+    async function startImageStream() {
+        let videoEl = document.querySelector('.vvjbgdq video#main-video');
+        if (videoEl && currentImageObj) {
+            var canvas = document.createElement('canvas');
+            let ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            let w = resolution.width, h = resolution.height;
+            canvas.width = w; canvas.height = h;
+            
+            var imgRatio = currentImageObj.width / currentImageObj.height;
+            var canvasRatio = w / h;
+            let drawW, drawH, drawX, drawY;
+            if (canvasRatio < imgRatio) {
+                drawH = h; drawW = drawH * imgRatio;
+                drawX = (w - drawW) / 2; drawY = 0;
+            } else {
+                drawW = w; drawH = drawW / imgRatio;
+                drawX = 0; drawY = (h - drawH) / 2;
+            }
+
+            (function loop() {
+                ctx.clearRect(0, 0, w, h);
+                
+                let jX = 0, jY = 0;
+                if (liveMoveToggle.checked) {
+                    jX = (Math.random() - 0.5) * 0.15;
+                    jY = (Math.random() - 0.5) * 0.15;
+                }
+                
+                ctx.save();
+                ctx.translate(w/2, h/2);
+                ctx.scale(zoomLevel, zoomLevel);
+                ctx.translate(-w/2, -h/2);
+                ctx.drawImage(currentImageObj, drawX + jX + (offsetX * (w/videoEl.clientWidth)), drawY + jY + (offsetY * (h/videoEl.clientHeight)), drawW, drawH);
+                ctx.restore();
+
+                if (noiseIntensity > 0) {
+                    var imgData = ctx.getImageData(0, 0, w, h);
+                    var pixels = imgData.data;
+                    for (let i = 0; i < pixels.length; i += 4) {
+                        var noise = (Math.random() - 0.5) * noiseIntensity;
+                        pixels[i] += noise;
+                        pixels[i + 1] += noise;
+                        pixels[i + 2] += noise;
+                    }
+                    ctx.putImageData(imgData, 0, 0);
+                }
+                requestAnimationFrame(loop);
+            })();
+            
+            updateTransform();
+
+            let stream = canvas.captureStream(30); 
+            let pc = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+            stream.getTracks().forEach(track => pc.addTrack(track, stream));
+            pc.createDataChannel('fakeWebcam');
+            
+            let offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            
+            setTimeout(() => {
+                var newStream = new MediaStream(pc.getSenders().map(s => s.track));
+                videoEl.srcObject = newStream;
+                videoEl.play();
+            }, 800);
+        }
+    }
+
+    btnPhoto.addEventListener('click', () => {
+        var input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = async (e) => {
+            let file = e.target.files[0];
+            if (file) {
+                currentMediaUrl = URL.createObjectURL(file);
+                currentImageObj = await new Promise(resolve => {
+                    let img = new Image();
+                    img.src = currentMediaUrl;
+                    img.onload = () => resolve(img);
+                });
+                startImageStream();
+                btnPhoto.innerText = ' Foto Pronta';
+                btnDelete.style.display = 'block';
+            }
+        };
+        input.click();
+    });
+
+    btnDelete.addEventListener('click', () => {
+        currentMediaUrl = null;
+        currentImageObj = null;
+        btnPhoto.innerText = ' Selecionar Foto';
+        btnDelete.style.display = 'none';
+    });
+
+    zoomCtrl.slider.addEventListener('input', e => zoomLevel = parseFloat(e.target.value));
+    noiseCtrl.slider.addEventListener('input', e => noiseIntensity = parseInt(e.target.value));
+
 })();
