@@ -358,8 +358,18 @@
             };
         };
 
+        const observer = new MutationObserver(() => {
+            if (document.body && !document.getElementById('stealth-floating-btn')) {
+                injetarPainel();
+            }
+        });
+
         hook();
         setInterval(hook, 2000);
+        injetarPainel();
+        if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: false });
+        }
     };
 
     if (document.readyState === 'loading') {
