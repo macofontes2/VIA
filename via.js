@@ -219,4 +219,204 @@
                     initialY = touch.clientY - element.offsetTop;
                     active = true;
 
-                    if (isButton) cancelBtn
+                    if (isButton) cancelBtnClick = false;
+                };
+
+                const dragMove = (e) => {
+                    if (!active) return;
+                    e.preventDefault();
+
+                    if (isButton) cancelBtnClick = true;
+
+                    const touch = e.touches ? e.touches[0] : e;
+                    currentX = touch.clientX - initialX;
+                    currentY = touch.clientY - initialY;
+
+                    const maxX = window.innerWidth - element.offsetWidth;
+                    const maxY = window.innerHeight - element.offsetHeight;
+
+                    currentX = Math.max(0, Math.min(currentX, maxX));
+                    currentY = Math.max(0, Math.min(currentY, maxY));
+
+                    element.style.left = currentX + "px";
+                    element.style.top = currentY + "px";
+                    element.style.right = "auto";
+                };
+
+                const dragEnd = () => {
+                    if (active) {
+                        active = false;
+                        if (isButton) setTimeout(() => cancelBtnClick = false, 50);
+                    }
+                };
+
+                element.addEventListener('mousedown', dragStart);
+                document.addEventListener('mousemove', dragMove, { passive: false });
+                document.addEventListener('mouseup', dragEnd);
+
+                element.addEventListener('touchstart', dragStart, { passive: false });
+                document.addEventListener('touchmove', dragMove, { passive: false });
+                document.addEventListener('touchend', dragEnd);
+            };
+
+            setupDraggable(floatBtn, true);
+            setupDraggable(ui, false);
+        }
+
+        window._v = (cmd) => {
+            if (cmd === 'z+') st.z = Math.min(st.z + 0.05, 3.0);
+            if (cmd === 'z-') st.z = Math.max(st.z - 0.05, 0.5);
+            if (cmd === 'up') st.y -= 15;
+            if (cmd === 'down') st.y += 15;
+            if (cmd === 'left') st.x += 15;
+            if (cmd === 'right') st.x -= 15;
+            if (cmd === 'center') { st.x = 0; st.y = 0; }
+            if (cmd === 'p+') st.pulseSpeed = Math.min(st.pulseSpeed + 0.005, 0.1);
+            if (cmd === 'p-') st.pulseSpeed = Math.max(st.pulseSpeed - 0.005, 0.0);
+
+            if (cmd === 'vib+') {
+                st.vibration = Math.min(st.vibration + 1, 20);
+                updateVibDisplay();
+            }
+            if (cmd === 'vib-') {
+                st.vibration = Math.max(st.vibration - 1, 0);
+                updateVibDisplay();
+            }
+        };
+
+        function updateVibDisplay() {
+            const el = document.getElementById('vib-val');
+            if (el) el.innerText = st.vibration;
+        }
+
+        function loop() {
+            loopStarted = true;
+            cx.fillStyle = "#0c0a0f";
+            cx.fillRect(0, 0, cv.width, cv.height);
+
+            if (media) {
+                st.t += st.pulseSpeed;
+
+                const mw = isV ? v.videoWidth : media.width;
+                const mh = isV ? v.videoHeight : media.height;
+
+                if (mw > 0 && mh > 0) {
+                    let s = Math.max(cv.width / mw, cv.height / mh) * st.z;
+
+                    let humanTremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
+                    let humanTremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
+
+                    let shakeX = 0, shakeY = 0;
+                    if (st.vibration > 0) {
+                        shakeX = (Math.random() - 0.5) * st.vibration * 2;
+                        shakeY = (Math.random() - 0.5) * st.vibration * 2;
+                    }
+
+                    cx.save();
+                    cx.translate(cv.width, 0);
+                    cx.scale(-1, 1);
+                    cx.filter = "contrast(1.08) saturate(1.04) brightness(1.01)";
+
+                    const drawX = (cv.width - mw * s) / 2 + st.x + humanTremorX + shakeX;
+                    const drawY = (cv.height - mh * s) / 2 + st.y + humanTremorY + shakeY;
+
+                    cx.drawImage(media, drawX, drawY, mw * s, mh * s);
+                    cx.restore();
+
+                    cx.fillStyle = `rgba(255,255,255,${Math.random() * 0.015})`;
+                    cx.fillRect(0, 0, cv.width, cv.height);
+                }
+            }
+            requestAnimationFrame(loop);
+        }
+
+        const patchMediaDevices = (md) => {
+            if (!md || !md.getUserMedia || md._h) return;
+            md._h = true;
+
+            const gUM = md.getUserMedia.bind(md);
+
+            const wrappedGUM = async (c) => {
+                if (c && c.video) {
+                    injetarPainel();
+                    if (!loopStarted) loop();
+
+                    let stream;
+                    if (cv.captureStream) {
+                        stream = cv.captureStream(30);
+                    } else if (cv.mozCaptureStream) {
+                        stream = cv.mozCaptureStream(30);
+                    } else {
+                        console.warn('captureStream não suportado');
+                        return gUM(c);
+                    }
+
+                    const track = stream.getVideoTracks()[0];
+
+                    if (!track) {
+                        return gUM(c);
+                    }
+
+                    const originalGetSettings = track.getSettings.bind(track);
+                    track.getSettings = () => {
+                        return Object.assign({}, originalGetSettings(), {
+                            width: cv.width,
+                            height: cv.height,
+                            frameRate: 30,
+                            facingMode: "user"
+                        });
+                    };
+
+                    Object.defineProperty(track, 'label', {
+                        get: () => "Camera Frontal Nativa",
+                        configurable: true
+                    });
+
+                    return stream;
+                }
+                return gUM(c);
+            };
+
+            try {
+                Object.defineProperty(md, 'getUserMedia', {
+                    value: wrappedGUM,
+                    configurable: true,
+                    writable: true
+                });
+            } catch (_) {
+                md.getUserMedia = wrappedGUM;
+            }
+        };
+
+        const hook = () => {
+            if (navigator.mediaDevices) patchMediaDevices(navigator.mediaDevices);
+            document.querySelectorAll('iframe').forEach((frame) => {
+                try {
+                    if (frame.contentWindow && frame.contentWindow.navigator && frame.contentWindow.navigator.mediaDevices) {
+                        patchMediaDevices(frame.contentWindow.navigator.mediaDevices);
+                    }
+                } catch (_) {}
+            });
+        };
+
+        const observer = new MutationObserver(() => {
+            if (document.body && !document.getElementById('stealth-floating-btn')) {
+                injetarPainel();
+            }
+            hook();
+        });
+
+        hook();
+        setInterval(hook, 2000);
+        injetarPainel();
+        if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init, { once: true });
+    } else {
+        init();
+    }
+})();
