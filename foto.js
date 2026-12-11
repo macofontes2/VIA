@@ -25,7 +25,8 @@
         x: 0,
         y: 0,
         t: 0,
-        live: true
+        live: true,
+        lightMax: 0.015
     };
 
     function getCanvasStream() {
@@ -189,11 +190,18 @@
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
                 const mov = st.live ? Math.sin(st.t) * 8 : 0;
+
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
                 cx.drawImage(media, (cv.width - mw * s) / 2 + st.x, (cv.height - mh * s) / 2 + st.y + mov, mw * s, mh * s);
                 cx.restore();
+
+                // Sobreposição de luz branca sutil por frame
+                if (st.lightMax > 0) {
+                    cx.fillStyle = `rgba(255,255,255,${Math.random() * st.lightMax})`;
+                    cx.fillRect(0, 0, cv.width, cv.height);
+                }
             }
         }
         requestAnimationFrame(loop);
