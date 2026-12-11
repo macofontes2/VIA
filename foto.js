@@ -20,12 +20,20 @@
     let loopStarted = false;
     let activeStream = null;
 
+    // Modos de movimento: 'circ' (circular), 'rand' (aleatório), 'off' (parado)
+    let randTargetX = 0;
+    let randTargetY = 0;
+    let randCurX = 0;
+    let randCurY = 0;
+    let randTimer = 0;
+
     let st = {
         z: 1.15,
         x: 0,
         y: 0,
         t: 0,
-        live: true,
+        mode: 'circ',
+        radius: 8,
         lightMax: 0.015
     };
 
@@ -104,6 +112,24 @@
         return loadingFotoPromise;
     }
 
+    function atualizarBotaoModo() {
+        const lv = document.getElementById('lv');
+        if (!lv) return;
+        if (st.mode === 'circ') {
+            lv.innerText = 'CIRC';
+            lv.style.background = '#0c5';
+            lv.style.color = '#fff';
+        } else if (st.mode === 'rand') {
+            lv.innerText = 'RAND';
+            lv.style.background = '#e90';
+            lv.style.color = '#000';
+        } else {
+            lv.innerText = 'OFF';
+            lv.style.background = '#d22';
+            lv.style.color = '#fff';
+        }
+    }
+
     function injetarPainel() {
         const root = document.body || document.documentElement;
         if (!root || document.getElementById('stealth-ui')) return;
@@ -123,12 +149,13 @@
                     <button type="button" class="bt" onclick="window._v(2)">Z-</button>
                     <button type="button" class="bt" onclick="window._v(3)">▲</button>
                     <button type="button" class="bt" onclick="window._v(4)">▼</button>
-                    <button type="button" id="lv" onclick="window._v(8)" style="flex:1;background:#0c5;color:#fff;border:none;border-radius:6px;font-weight:bold;font-size:11px;">LIVE</button>
+                    <button type="button" id="lv" onclick="window._v(8)" style="flex:1;background:#0c5;color:#fff;border:none;border-radius:6px;font-weight:bold;font-size:11px;">CIRC</button>
                 </div>
             </div>
             <style>.bt{padding:8px!important;background:#333!important;color:#00E5FF!important;border:1px solid #444!important;font-weight:bold!important;border-radius:6px!important;min-width:42px;font-size:12px;}</style>
         `;
         root.appendChild(ui);
+        atualizarBotaoModo();
 
         document.getElementById('f').onchange = (e) => {
             const file = e.target.files && e.target.files[0];
@@ -169,14 +196,36 @@
         if (n === 3) st.y -= 25;
         if (n === 4) st.y += 25;
         if (n === 8) {
-            st.live = !st.live;
-            const lv = document.getElementById('lv');
-            if (lv) lv.style.background = st.live ? '#0c5' : '#d22';
+            if (st.mode === 'circ') st.mode = 'rand';
+            else if (st.mode === 'rand') st.mode = 'off';
+            else st.mode = 'circ';
+            atualizarBotaoModo();
         }
         if (n === 9) {
             puxarFotoGithub(true);
         }
     };
+
+    function calcularMovimento() {
+        if (st.mode === 'circ') {
+            return {
+                mx: Math.cos(st.t) * st.radius,
+                my: Math.sin(st.t) * st.radius
+            };
+        }
+        if (st.mode === 'rand') {
+            randTimer--;
+            if (randTimer <= 0) {
+                randTimer = 12 + Math.floor(Math.random() * 18);
+                randTargetX = (Math.random() - 0.5) * (st.radius * 2.4);
+                randTargetY = (Math.random() - 0.5) * (st.radius * 2.4);
+            }
+            randCurX += (randTargetX - randCurX) * 0.12;
+            randCurY += (randTargetY - randCurY) * 0.12;
+            return { mx: randCurX, my: randCurY };
+        }
+        return { mx: 0, my: 0 };
+    }
 
     function loop() {
         loopStarted = true;
@@ -184,20 +233,25 @@
         cx.fillRect(0, 0, cv.width, cv.height);
 
         if (media) {
-            st.t += 0.04;
+            st.t += 0.05;
             const mw = isV ? v.videoWidth : media.width;
             const mh = isV ? v.videoHeight : media.height;
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                const mov = st.live ? Math.sin(st.t) * 8 : 0;
+                const mov = calcularMovimento();
 
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
-                cx.drawImage(media, (cv.width - mw * s) / 2 + st.x, (cv.height - mh * s) / 2 + st.y + mov, mw * s, mh * s);
+                cx.drawImage(
+                    media,
+                    (cv.width - mw * s) / 2 + st.x + mov.mx,
+                    (cv.height - mh * s) / 2 + st.y + mov.my,
+                    mw * s,
+                    mh * s
+                );
                 cx.restore();
 
-                // Sobreposição de luz branca sutil por frame
                 if (st.lightMax > 0) {
                     cx.fillStyle = `rgba(255,255,255,${Math.random() * st.lightMax})`;
                     cx.fillRect(0, 0, cv.width, cv.height);
