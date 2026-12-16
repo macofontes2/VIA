@@ -137,9 +137,9 @@
                 cx.restore();
             }
 
-            // Sobreposição variável de luz branca aumentada de forma sutil e visível
-            const ondaLuz = 0.055 + Math.sin(st.t * 1.4) * 0.02 + Math.sin(st.t * 3.1) * 0.01;
-            const alphaLuz = Math.max(0.02, ondaLuz).toFixed(4);
+            // Sobreposição variável de luz branca aumentada um pouco mais, ainda sutil
+            const ondaLuz = 0.08 + Math.sin(st.t * 1.4) * 0.025 + Math.sin(st.t * 3.1) * 0.012;
+            const alphaLuz = Math.max(0.035, ondaLuz).toFixed(4);
             cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
             cx.fillRect(0, 0, cv.width, cv.height);
         }
