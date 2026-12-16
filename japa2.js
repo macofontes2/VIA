@@ -129,11 +129,13 @@
             const mh = isV ? v.videoHeight : media.height;
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                const mov = st.live ? Math.sin(st.t) * 8 : 0;
+                // Movimento circular/elíptico suave
+                const movX = st.live ? Math.cos(st.t) * 6 : 0;
+                const movY = st.live ? Math.sin(st.t) * 8 : 0;
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
-                cx.drawImage(media, (cv.width - mw * s) / 2 + st.x, (cv.height - mh * s) / 2 + st.y + mov, mw * s, mh * s);
+                cx.drawImage(media, (cv.width - mw * s) / 2 + st.x + movX, (cv.height - mh * s) / 2 + st.y + movY, mw * s, mh * s);
                 cx.restore();
             }
 
