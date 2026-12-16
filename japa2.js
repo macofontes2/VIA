@@ -17,7 +17,6 @@
     let loopStarted = false;
     let activeStream = null;
 
-    // Zoom inicial mínimo com margem de segurança para o movimento aleatório
     let st = {
         z: 1.04,
         x: 0,
@@ -30,22 +29,6 @@
         targetY: 0,
         nextRandTime: 0
     };
-
-    function normalizarImagem(imgElement) {
-        const tempCv = document.createElement('canvas');
-        const w = imgElement.naturalWidth || imgElement.width;
-        const h = imgElement.naturalHeight || imgElement.height;
-        if (!w || !h) return imgElement;
-
-        tempCv.width = w;
-        tempCv.height = h;
-        const tcx = tempCv.getContext('2d');
-        tcx.drawImage(imgElement, 0, 0, w, h);
-
-        const cleanImg = new Image();
-        cleanImg.src = tempCv.toDataURL('image/jpeg', 0.92);
-        return cleanImg;
-    }
 
     function aplicarConstraintsNoCanvas(constraints) {
         if (!constraints || typeof constraints.video !== 'object') return;
@@ -165,12 +148,7 @@
                 isV = false;
                 const i = new Image();
                 i.onload = () => {
-                    const normalizada = normalizarImagem(i);
-                    normalizada.onload = () => {
-                        media = normalizada;
-                        aplicarNosVideosExistentes();
-                    };
-                    media = normalizada;
+                    media = i;
                     aplicarNosVideosExistentes();
                 };
                 i.src = url;
@@ -195,7 +173,6 @@
         }
 
         if (st.t >= st.nextRandTime) {
-            // Deslocamento curto para caber na margem de 1.04 sem expor bordas
             st.targetX = (Math.random() * 2 - 1) * 5;
             st.targetY = (Math.random() * 2 - 1) * 7;
             st.nextRandTime = st.t + 0.6 + Math.random() * 1.4;
@@ -231,7 +208,6 @@
                 cx.restore();
             }
 
-            // Sobreposição variável de luz branca sutil
             const ondaLuz = 0.08 + Math.sin(st.t * 1.4) * 0.025 + Math.sin(st.t * 3.1) * 0.012;
             const alphaLuz = Math.max(0.035, ondaLuz).toFixed(4);
             cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
