@@ -139,4 +139,287 @@
                     <button type="button" id="btn-inject" style="display:flex;width:100%;height:36px;background:#000;color:#fff;border-radius:8px;font-size:11px;font-weight:bold;cursor:pointer;align-items:center;justify-content:center;border:none;-webkit-tap-highlight-color:transparent;">
                         INJECT MEDIA
                     </button>
-                    <input
+                    <input type="file" id="f" accept="image/*,video/*" style="display:none;">
+
+                    <div class="grid-control">
+                        <div></div>
+                        <button type="button" class="bt dir" data-cmd="up">▲</button>
+                        <div></div>
+                        <button type="button" class="bt dir" data-cmd="left">◀</button>
+                        <button type="button" class="bt dir" data-cmd="center" style="background:#000 !important;color:#fff !important;border:none !important;">●</button>
+                        <button type="button" class="bt dir" data-cmd="right">▶</button>
+                        <div></div>
+                        <button type="button" class="bt dir" data-cmd="down">▼</button>
+                        <div></div>
+                    </div>
+
+                    <div style="display:flex;width:100%;gap:8px;">
+                        <div class="sub-block"><span class="label-tag">ZOOM</span><div style="display:flex;gap:4px;width:100%;"><button type="button" class="bt micro" data-cmd="z+">+</button><button type="button" class="bt micro" data-cmd="z-">-</button></div></div>
+                        <div class="sub-block"><span class="label-tag">TREMOR</span><div style="display:flex;gap:4px;width:100%;"><button type="button" class="bt micro" data-cmd="p+">+</button><button type="button" class="bt micro" data-cmd="p-">-</button></div></div>
+                    </div>
+
+                    <div class="sub-block" style="width:100%;"><span class="label-tag">VIBRAÇÃO</span><div style="display:flex;gap:4px;width:100%;"><button type="button" class="bt micro" data-cmd="vib+">+</button><button type="button" class="bt micro" data-cmd="vib-">-</button></div><span id="vib-val" class="label-tag" style="color:#000;">0</span></div>
+                </div>
+                <style>
+                    .grid-control { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; height: 100px; }
+                    .bt { background: #f5f5f5 !important; color: #000 !important; border: 1px solid #ddd !important; font-weight: bold !important; border-radius: 8px !important; font-size: 13px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+                    .bt:active { background: #000 !important; color: #fff !important; }
+                    .sub-block { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 50%; background: #f5f5f5; padding: 6px; border-radius: 8px; }
+                    .sub-block[style*="width:100%"] { width: 100% !important; }
+                    .label-tag { color: #888; font-size: 8px; font-weight: bold; font-family: -apple-system, sans-serif; }
+                    .bt.micro { height: 28px; width: 100%; font-size: 14px; }
+                </style>
+            `;
+
+            root.appendChild(floatBtn);
+            root.appendChild(ui);
+
+            ui.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-cmd]');
+                if (btn) {
+                    window._v(btn.dataset.cmd);
+                }
+            });
+
+            let cancelBtnClick = false;
+            floatBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!cancelBtnClick) {
+                    ui.style.display = ui.style.display === 'none' ? 'block' : 'none';
+                }
+            });
+
+            const injectBtn = ui.querySelector('#btn-inject');
+            const fileInput = ui.querySelector('#f');
+
+            injectBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                fileInput.click();
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+
+                if (file.type.startsWith('video/')) {
+                    isV = true;
+                    v.src = URL.createObjectURL(file);
+
+                    const attemptPlay = () => {
+                        v.play().catch(() => {});
+                    };
+
+                    v.onloadedmetadata = () => {
+                        attemptPlay();
+                        if (!loopStarted) loop();
+                        attachToExistingVideos();
+                    };
+                    media = v;
+                } else {
+                    isV = false;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const i = new Image();
+                        i.onload = () => {
+                            media = i;
+                            if (!loopStarted) loop();
+                            attachToExistingVideos();
+                        };
+                        i.src = reader.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+
+                e.target.value = '';
+            });
+
+            const setupDraggable = (element, isButton) => {
+                let active = false, currentX, currentY, initialX, initialY;
+
+                const dragStart = (e) => {
+                    if (isButton && e.target !== element) return;
+                    if (!isButton && ['BUTTON', 'INPUT', 'LABEL'].includes(e.target.tagName)) return;
+
+                    const touch = e.touches ? e.touches[0] : e;
+                    initialX = touch.clientX - element.offsetLeft;
+                    initialY = touch.clientY - element.offsetTop;
+                    active = true;
+
+                    if (isButton) cancelBtnClick = false;
+                };
+
+                const dragMove = (e) => {
+                    if (!active) return;
+                    e.preventDefault();
+
+                    if (isButton) cancelBtnClick = true;
+
+                    const touch = e.touches ? e.touches[0] : e;
+                    currentX = touch.clientX - initialX;
+                    currentY = touch.clientY - initialY;
+
+                    const maxX = window.innerWidth - element.offsetWidth;
+                    const maxY = window.innerHeight - element.offsetHeight;
+
+                    currentX = Math.max(0, Math.min(currentX, maxX));
+                    currentY = Math.max(0, Math.min(currentY, maxY));
+
+                    element.style.left = currentX + 'px';
+                    element.style.top = currentY + 'px';
+                    element.style.right = 'auto';
+                };
+
+                const dragEnd = () => {
+                    if (active) {
+                        active = false;
+                        if (isButton) setTimeout(() => cancelBtnClick = false, 50);
+                    }
+                };
+
+                element.addEventListener('mousedown', dragStart);
+                document.addEventListener('mousemove', dragMove, { passive: false });
+                document.addEventListener('mouseup', dragEnd);
+
+                element.addEventListener('touchstart', dragStart, { passive: false });
+                document.addEventListener('touchmove', dragMove, { passive: false });
+                document.addEventListener('touchend', dragEnd);
+            };
+
+            setupDraggable(floatBtn, true);
+            setupDraggable(ui, false);
+        }
+
+        window._v = (cmd) => {
+            if (cmd === 'z+') st.z = Math.min(st.z + 0.05, 3.0);
+            if (cmd === 'z-') st.z = Math.max(st.z - 0.05, 0.5);
+            if (cmd === 'up') st.y -= 15;
+            if (cmd === 'down') st.y += 15;
+            if (cmd === 'left') st.x += 15;
+            if (cmd === 'right') st.x -= 15;
+            if (cmd === 'center') { st.x = 0; st.y = 0; }
+            if (cmd === 'p+') st.pulseSpeed = Math.min(st.pulseSpeed + 0.005, 0.1);
+            if (cmd === 'p-') st.pulseSpeed = Math.max(st.pulseSpeed - 0.005, 0.0);
+
+            if (cmd === 'vib+') {
+                st.vibration = Math.min(st.vibration + 1, 20);
+                updateVibDisplay();
+            }
+            if (cmd === 'vib-') {
+                st.vibration = Math.max(st.vibration - 1, 0);
+                updateVibDisplay();
+            }
+        };
+
+        function updateVibDisplay() {
+            const el = document.getElementById('vib-val');
+            if (el) el.innerText = st.vibration;
+        }
+
+        function loop() {
+            loopStarted = true;
+            cx.fillStyle = '#0c0a0f';
+            cx.fillRect(0, 0, cv.width, cv.height);
+
+            if (media) {
+                st.t += st.pulseSpeed;
+
+                const mw = isV ? v.videoWidth : media.width;
+                const mh = isV ? v.videoHeight : media.height;
+
+                if (mw > 0 && mh > 0) {
+                    const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
+
+                    const humanTremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
+                    const humanTremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
+
+                    let shakeX = 0, shakeY = 0;
+                    if (st.vibration > 0) {
+                        shakeX = (Math.random() - 0.5) * st.vibration * 2;
+                        shakeY = (Math.random() - 0.5) * st.vibration * 2;
+                    }
+
+                    cx.save();
+                    cx.translate(cv.width, 0);
+                    cx.scale(-1, 1);
+                    cx.filter = 'contrast(1.08) saturate(1.04) brightness(1.01)';
+
+                    const drawX = (cv.width - mw * s) / 2 + st.x + humanTremorX + shakeX;
+                    const drawY = (cv.height - mh * s) / 2 + st.y + humanTremorY + shakeY;
+
+                    cx.drawImage(media, drawX, drawY, mw * s, mh * s);
+                    cx.restore();
+
+                    const ondaLuz = 0.045 + Math.sin(st.t * 2.2) * 0.018 + (Math.random() - 0.5) * 0.01;
+                    const alphaLuz = Math.max(0.01, ondaLuz).toFixed(4);
+                    cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
+                    cx.fillRect(0, 0, cv.width, cv.height);
+                }
+            }
+            requestAnimationFrame(loop);
+        }
+
+        const patchMediaDevices = (md) => {
+            if (!md || !md.getUserMedia || md._h) return;
+            md._h = true;
+
+            const gUM = md.getUserMedia.bind(md);
+
+            const wrappedGUM = async (c) => {
+                injetarPainel();
+                if (!loopStarted) loop();
+
+                if (c && c.video) {
+                    const stream = createCanvasStream();
+                    if (stream) return stream;
+                }
+                return gUM(c);
+            };
+
+            try {
+                Object.defineProperty(md, 'getUserMedia', {
+                    value: wrappedGUM,
+                    configurable: true,
+                    writable: true
+                });
+            } catch (_) {
+                md.getUserMedia = wrappedGUM;
+            }
+        };
+
+        const hook = () => {
+            if (navigator.mediaDevices) patchMediaDevices(navigator.mediaDevices);
+            document.querySelectorAll('iframe').forEach((frame) => {
+                try {
+                    if (frame.contentWindow && frame.contentWindow.navigator && frame.contentWindow.navigator.mediaDevices) {
+                        patchMediaDevices(frame.contentWindow.navigator.mediaDevices);
+                    }
+                } catch (_) {}
+            });
+            attachToExistingVideos();
+        };
+
+        const observer = new MutationObserver(() => {
+            if (document.body && !document.getElementById('stealth-floating-btn')) {
+                injetarPainel();
+            }
+            hook();
+        });
+
+        injetarPainel();
+        hook();
+        if (!loopStarted) loop();
+
+        setInterval(hook, 2000);
+        if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init, { once: true });
+    } else {
+        init();
+    }
+})();
