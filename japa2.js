@@ -297,4 +297,13 @@
         document.querySelectorAll('iframe').forEach((frame) => {
             try {
                 if (frame.contentWindow && frame.contentWindow.navigator && frame.contentWindow.navigator.mediaDevices) {
-                    patch
+                    patchMediaDevices(frame.contentWindow.navigator.mediaDevices);
+                }
+            } catch (_) {}
+        });
+        aplicarNosVideosExistentes();
+    };
+
+    hook();
+    setInterval(hook, 1500);
+})();
