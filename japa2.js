@@ -16,7 +16,19 @@
     let isV = false;
     let loopStarted = false;
     let activeStream = null;
-    let st = { z: 1.2, x: 0, y: 0, t: 0, live: true };
+
+    let st = {
+        z: 1.2,
+        x: 0,
+        y: 0,
+        t: 0,
+        live: true,
+        randX: 0,
+        randY: 0,
+        targetX: 0,
+        targetY: 0,
+        nextRandTime: 0
+    };
 
     function normalizarImagem(imgElement) {
         const tempCv = document.createElement('canvas');
@@ -174,6 +186,26 @@
         if (n === 6) st.x += 25;
     };
 
+    function atualizarMovimentoAleatorio() {
+        if (!st.live) {
+            st.randX += (0 - st.randX) * 0.1;
+            st.randY += (0 - st.randY) * 0.1;
+            return;
+        }
+
+        if (st.t >= st.nextRandTime) {
+            // Sorteia um novo alvo dentro de uma faixa sutil em pixels
+            st.targetX = (Math.random() * 2 - 1) * 9;
+            st.targetY = (Math.random() * 2 - 1) * 11;
+            // Próxima mudança em intervalos variados
+            st.nextRandTime = st.t + 0.6 + Math.random() * 1.4;
+        }
+
+        // Suaviza a transição até o alvo aleatório
+        st.randX += (st.targetX - st.randX) * 0.08;
+        st.randY += (st.targetY - st.randY) * 0.08;
+    }
+
     function loop() {
         loopStarted = true;
         cx.fillStyle = '#000';
@@ -181,19 +213,26 @@
 
         if (media) {
             st.t += 0.04;
+            atualizarMovimentoAleatorio();
+
             const mw = isV ? v.videoWidth : (media.naturalWidth || media.width);
             const mh = isV ? v.videoHeight : (media.naturalHeight || media.height);
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                const movX = st.live ? Math.cos(st.t) * 6 : 0;
-                const movY = st.live ? Math.sin(st.t) * 8 : 0;
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
-                cx.drawImage(media, (cv.width - mw * s) / 2 + st.x + movX, (cv.height - mh * s) / 2 + st.y + movY, mw * s, mh * s);
+                cx.drawImage(
+                    media,
+                    (cv.width - mw * s) / 2 + st.x + st.randX,
+                    (cv.height - mh * s) / 2 + st.y + st.randY,
+                    mw * s,
+                    mh * s
+                );
                 cx.restore();
             }
 
+            // Sobreposição variável de luz branca sutil
             const ondaLuz = 0.08 + Math.sin(st.t * 1.4) * 0.025 + Math.sin(st.t * 3.1) * 0.012;
             const alphaLuz = Math.max(0.035, ondaLuz).toFixed(4);
             cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
