@@ -18,7 +18,7 @@
     let activeStream = null;
 
     let st = {
-        z: 1.12,
+        z: 1.08,
         x: 0,
         y: 0,
         t: 0,
@@ -138,13 +138,13 @@
         }
 
         if (st.t >= st.nextRandTime) {
-            st.targetX = (Math.random() * 2 - 1) * 3;
-            st.targetY = (Math.random() * 2 - 1) * 4;
-            st.nextRandTime = st.t + 1.2 + Math.random() * 1.8;
+            st.targetX = (Math.random() * 2 - 1) * 3.5;
+            st.targetY = (Math.random() * 2 - 1) * 4.5;
+            st.nextRandTime = st.t + 0.9 + Math.random() * 1.5;
         }
 
-        st.randX += (st.targetX - st.randX) * 0.03;
-        st.randY += (st.targetY - st.randY) * 0.03;
+        st.randX += (st.targetX - st.randX) * 0.045;
+        st.randY += (st.targetY - st.randY) * 0.045;
     }
 
     function loop() {
@@ -160,21 +160,23 @@
             const mh = isV ? v.videoHeight : (media.naturalHeight || media.height);
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
+                const microX = st.live ? Math.sin(st.t * 1.7) * 1.2 : 0;
+                const microY = st.live ? Math.cos(st.t * 1.3) * 1.5 : 0;
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
                 cx.drawImage(
                     media,
-                    (cv.width - mw * s) / 2 + st.x + st.randX,
-                    (cv.height - mh * s) / 2 + st.y + st.randY,
+                    (cv.width - mw * s) / 2 + st.x + st.randX + microX,
+                    (cv.height - mh * s) / 2 + st.y + st.randY + microY,
                     mw * s,
                     mh * s
                 );
                 cx.restore();
             }
 
-            const ondaLuz = 0.08 + Math.sin(st.t * 1.4) * 0.025 + Math.sin(st.t * 3.1) * 0.012;
-            const alphaLuz = Math.max(0.035, ondaLuz).toFixed(4);
+            const ondaLuz = 0.06 + Math.sin(st.t * 1.2) * 0.018 + Math.sin(st.t * 2.7) * 0.008;
+            const alphaLuz = Math.max(0.025, ondaLuz).toFixed(4);
             cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
             cx.fillRect(0, 0, cv.width, cv.height);
         }
