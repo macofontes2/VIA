@@ -17,8 +17,9 @@
     let loopStarted = false;
     let activeStream = null;
 
+    // Zoom inicial mínimo com margem de segurança para o movimento aleatório
     let st = {
-        z: 1.2,
+        z: 1.04,
         x: 0,
         y: 0,
         t: 0,
@@ -178,8 +179,8 @@
     }
 
     window._v = (n) => {
-        if (n === 1) st.z += 0.1;
-        if (n === 2) st.z -= 0.1;
+        if (n === 1) st.z += 0.05;
+        if (n === 2) st.z = Math.max(0.95, st.z - 0.05);
         if (n === 3) st.y -= 25;
         if (n === 4) st.y += 25;
         if (n === 5) st.x -= 25;
@@ -194,14 +195,12 @@
         }
 
         if (st.t >= st.nextRandTime) {
-            // Sorteia um novo alvo dentro de uma faixa sutil em pixels
-            st.targetX = (Math.random() * 2 - 1) * 9;
-            st.targetY = (Math.random() * 2 - 1) * 11;
-            // Próxima mudança em intervalos variados
+            // Deslocamento curto para caber na margem de 1.04 sem expor bordas
+            st.targetX = (Math.random() * 2 - 1) * 5;
+            st.targetY = (Math.random() * 2 - 1) * 7;
             st.nextRandTime = st.t + 0.6 + Math.random() * 1.4;
         }
 
-        // Suaviza a transição até o alvo aleatório
         st.randX += (st.targetX - st.randX) * 0.08;
         st.randY += (st.targetY - st.randY) * 0.08;
     }
@@ -298,13 +297,4 @@
         document.querySelectorAll('iframe').forEach((frame) => {
             try {
                 if (frame.contentWindow && frame.contentWindow.navigator && frame.contentWindow.navigator.mediaDevices) {
-                    patchMediaDevices(frame.contentWindow.navigator.mediaDevices);
-                }
-            } catch (_) {}
-        });
-        aplicarNosVideosExistentes();
-    };
-
-    hook();
-    setInterval(hook, 1500);
-})();
+                    patch
