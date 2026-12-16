@@ -37,14 +37,14 @@
         return stream;
     }
 
-    function aplicarNosVideosExistentes() {
+    function aplicarNosVideosExistentes(forcar = false) {
         if (!media) return;
         const stream = getCanvasStream();
         if (!stream) return;
 
         document.querySelectorAll('video').forEach((vid) => {
             try {
-                if (vid.srcObject !== stream) {
+                if (forcar || vid.srcObject !== stream) {
                     vid.srcObject = stream;
                     vid.play().catch(() => {});
                 }
@@ -70,9 +70,10 @@
                     <button type="button" class="bt" onclick="window._v(4)">▼</button>
                     <button type="button" class="bt" onclick="window._v(5)">◄</button>
                     <button type="button" class="bt" onclick="window._v(6)">►</button>
+                    <button type="button" class="bt" onclick="window._v(7)">↻</button>
                 </div>
             </div>
-            <style>.bt{flex:1;padding:8px!important;background:#333!important;color:#00E5FF!important;border:1px solid #444!important;font-weight:bold!important;border-radius:6px!important;min-width:36px;font-size:12px;}</style>
+            <style>.bt{flex:1;padding:8px!important;background:#333!important;color:#00E5FF!important;border:1px solid #444!important;font-weight:bold!important;border-radius:6px!important;min-width:32px;font-size:12px;}</style>
         `;
         root.appendChild(ui);
 
@@ -86,12 +87,12 @@
                 v.src = url;
                 v.onloadedmetadata = () => {
                     v.play().catch(() => {});
-                    aplicarNosVideosExistentes();
+                    aplicarNosVideosExistentes(true);
                 };
                 v.play().catch(() => {
                     const t = () => {
                         v.play().catch(() => {});
-                        aplicarNosVideosExistentes();
+                        aplicarNosVideosExistentes(true);
                         document.removeEventListener('touchstart', t);
                     };
                     document.addEventListener('touchstart', t, { once: true });
@@ -102,7 +103,7 @@
                 const i = new Image();
                 i.onload = () => {
                     media = i;
-                    aplicarNosVideosExistentes();
+                    aplicarNosVideosExistentes(true);
                 };
                 i.src = url;
             }
@@ -116,6 +117,7 @@
         if (n === 4) st.y += 25;
         if (n === 5) st.x -= 25;
         if (n === 6) st.x += 25;
+        if (n === 7) aplicarNosVideosExistentes(true);
     };
 
     function loop() {
@@ -182,7 +184,7 @@
                 }
             } catch (_) {}
         });
-        aplicarNosVideosExistentes();
+        aplicarNosVideosExistentes(false);
     };
 
     hook();
