@@ -16,7 +16,7 @@
     let isV = false;
     let loopStarted = false;
     let activeStream = null;
-    let st = { z: 1.12, x: 0, y: 0, t: 0, live: true };
+    let st = { z: 1.2, x: 0, y: 0 };
 
     function getCanvasStream() {
         if (activeStream && activeStream.active) return activeStream;
@@ -110,8 +110,8 @@
     }
 
     window._v = (n) => {
-        if (n === 1) st.z += 0.05;
-        if (n === 2) st.z = Math.max(0.95, st.z - 0.05);
+        if (n === 1) st.z += 0.1;
+        if (n === 2) st.z -= 0.1;
         if (n === 3) st.y -= 25;
         if (n === 4) st.y += 25;
         if (n === 5) st.x -= 25;
@@ -124,30 +124,22 @@
         cx.fillRect(0, 0, cv.width, cv.height);
 
         if (media) {
-            st.t += 0.04;
-            const mw = isV ? v.videoWidth : (media.naturalWidth || media.width);
-            const mh = isV ? v.videoHeight : (media.naturalHeight || media.height);
+            const mw = isV ? v.videoWidth : media.width;
+            const mh = isV ? v.videoHeight : media.height;
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                const movX = st.live ? Math.cos(st.t) * 4 : 0;
-                const movY = st.live ? Math.sin(st.t) * 5 : 0;
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
                 cx.drawImage(
                     media,
-                    (cv.width - mw * s) / 2 + st.x + movX,
-                    (cv.height - mh * s) / 2 + st.y + movY,
+                    (cv.width - mw * s) / 2 + st.x,
+                    (cv.height - mh * s) / 2 + st.y,
                     mw * s,
                     mh * s
                 );
                 cx.restore();
             }
-
-            const ondaLuz = 0.06 + Math.sin(st.t * 1.4) * 0.02 + Math.sin(st.t * 3.1) * 0.01;
-            const alphaLuz = Math.max(0.025, ondaLuz).toFixed(4);
-            cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
-            cx.fillRect(0, 0, cv.width, cv.height);
         }
         requestAnimationFrame(loop);
     }
