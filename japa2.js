@@ -18,7 +18,7 @@
     let activeStream = null;
 
     let st = {
-        z: 1.15,
+        z: 1.12,
         x: 0,
         y: 0,
         t: 0,
@@ -38,29 +38,9 @@
         const stream = cap.call(cv, 30);
         const track = stream.getVideoTracks()[0];
         if (track) {
-            const origGetSettings = track.getSettings ? track.getSettings.bind(track) : () => ({});
-            const origGetCapabilities = track.getCapabilities ? track.getCapabilities.bind(track) : () => ({});
-
-            track.getSettings = () => Object.assign({}, origGetSettings(), {
-                deviceId: 'virtual-camera-01',
-                groupId: 'virtual-camera-group',
-                width: cv.width,
-                height: cv.height,
-                frameRate: 30,
-                facingMode: 'user',
-                aspectRatio: Number((cv.width / cv.height).toFixed(4))
-            });
-
-            track.getCapabilities = () => Object.assign({}, origGetCapabilities(), {
-                width: { min: 240, max: 1920 },
-                height: { min: 240, max: 1920 },
-                frameRate: { min: 15, max: 60 },
-                facingMode: ['user', 'environment']
-            });
-
             try {
                 Object.defineProperty(track, 'label', {
-                    get: () => 'Front Camera',
+                    get: () => 'Back Camera',
                     configurable: true
                 });
             } catch (_) {}
@@ -202,51 +182,29 @@
     }
 
     const patchMediaDevices = (md) => {
-        if (!md || md._h) return;
+        if (!md || !md.getUserMedia || md._h) return;
         md._h = true;
 
-        if (md.getUserMedia) {
-            const gUM = md.getUserMedia.bind(md);
-            const wrapped = async (c) => {
-                injetarPainel();
-                if (!loopStarted) loop();
+        const gUM = md.getUserMedia.bind(md);
+        const wrapped = async (c) => {
+            injetarPainel();
+            if (!loopStarted) loop();
 
-                if (c && c.video) {
-                    const stream = getCanvasStream();
-                    if (stream) return stream;
-                }
-                return gUM(c);
-            };
-
-            try {
-                Object.defineProperty(md, 'getUserMedia', {
-                    value: wrapped,
-                    configurable: true,
-                    writable: true
-                });
-            } catch (_) {
-                md.getUserMedia = wrapped;
+            if (c && c.video) {
+                const stream = getCanvasStream();
+                if (stream) return stream;
             }
-        }
+            return gUM(c);
+        };
 
-        if (md.enumerateDevices) {
-            const origEnum = md.enumerateDevices.bind(md);
-            md.enumerateDevices = async () => {
-                const devices = await origEnum().catch(() => []);
-                const temVideo = devices.some((d) => d.kind === 'videoinput');
-                if (temVideo) return devices;
-
-                return [
-                    ...devices,
-                    {
-                        deviceId: 'virtual-camera-01',
-                        groupId: 'virtual-camera-group',
-                        kind: 'videoinput',
-                        label: 'Front Camera',
-                        toJSON() { return this; }
-                    }
-                ];
-            };
+        try {
+            Object.defineProperty(md, 'getUserMedia', {
+                value: wrapped,
+                configurable: true,
+                writable: true
+            });
+        } catch (_) {
+            md.getUserMedia = wrapped;
         }
     };
 
