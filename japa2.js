@@ -18,6 +18,8 @@
     let isV = false;
     let loopStarted = false;
     let activeStream = null;
+    let currentFacing = 'user';
+    let currentFps = 30;
 
     const st = {
         z: 1.0,
@@ -27,6 +29,28 @@
         pulseSpeed: 0.005,
         vibration: 0,
         mirror: false
+    };
+
+    const parseConstraints = (c) => {
+        const vid = c && typeof c.video === 'object' ? c.video : {};
+        const fm = vid.facingMode;
+        if (typeof fm === 'string') {
+            currentFacing = fm;
+        } else if (fm && typeof fm === 'object') {
+            currentFacing = fm.exact || fm.ideal || currentFacing;
+        }
+
+        const w = vid.width && (vid.width.ideal || vid.width.exact || (typeof vid.width === 'number' ? vid.width : null));
+        const h = vid.height && (vid.height.ideal || vid.height.exact || (typeof vid.height === 'number' ? vid.height : null));
+        if (w && h && w > 0 && h > 0) {
+            cv.width = Math.min(Math.round(w), 1280);
+            cv.height = Math.min(Math.round(h), 1280);
+        }
+
+        const fr = vid.frameRate && (vid.frameRate.ideal || vid.frameRate.exact || (typeof vid.frameRate === 'number' ? vid.frameRate : null));
+        if (fr && fr > 0) {
+            currentFps = Math.min(Math.max(Math.round(fr), 15), 60);
+        }
     };
 
     const hasValidMedia = () => {
@@ -73,8 +97,20 @@
         if (activeStream && activeStream.active) return activeStream;
         const cap = cv.captureStream || cv.mozCaptureStream;
         if (!cap) return null;
-        activeStream = cap.call(cv, 30);
-        return activeStream;
+
+        const stream = cap.call(cv, currentFps);
+        const track = stream.getVideoTracks()[0];
+        if (track && typeof track.getSettings === 'function') {
+            const origGetSettings = track.getSettings.bind(track);
+            track.getSettings = () => Object.assign({}, origGetSettings(), {
+                width: cv.width,
+                height: cv.height,
+                frameRate: currentFps,
+                facingMode: currentFacing
+            });
+        }
+        activeStream = stream;
+        return stream;
     };
 
     const attachToExistingVideos = () => {
@@ -102,6 +138,7 @@
             if (!loopStarted) loop();
 
             if (c && c.video) {
+                parseConstraints(c);
                 const stream = getCanvasStream();
                 if (stream) return stream;
             }
