@@ -18,6 +18,37 @@
     let activeStream = null;
     let st = { z: 1.2, x: 0, y: 0, t: 0, live: true };
 
+    function normalizarImagem(imgElement) {
+        const tempCv = document.createElement('canvas');
+        const w = imgElement.naturalWidth || imgElement.width;
+        const h = imgElement.naturalHeight || imgElement.height;
+        if (!w || !h) return imgElement;
+
+        tempCv.width = w;
+        tempCv.height = h;
+        const tcx = tempCv.getContext('2d');
+        tcx.drawImage(imgElement, 0, 0, w, h);
+
+        const cleanImg = new Image();
+        cleanImg.src = tempCv.toDataURL('image/jpeg', 0.92);
+        return cleanImg;
+    }
+
+    function aplicarConstraintsNoCanvas(constraints) {
+        if (!constraints || typeof constraints.video !== 'object') return;
+        const vid = constraints.video;
+
+        const reqW = (vid.width && (vid.width.ideal || vid.width.exact)) || null;
+        const reqH = (vid.height && (vid.height.ideal || vid.height.exact)) || null;
+
+        if (typeof reqW === 'number' && reqW > 0 && reqW <= 1920) {
+            cv.width = Math.round(reqW);
+        }
+        if (typeof reqH === 'number' && reqH > 0 && reqH <= 1920) {
+            cv.height = Math.round(reqH);
+        }
+    }
+
     function getCanvasStream() {
         if (activeStream && activeStream.active) return activeStream;
         const cap = cv.captureStream || cv.mozCaptureStream;
@@ -26,9 +57,29 @@
         const stream = cap.call(cv, 30);
         const track = stream.getVideoTracks()[0];
         if (track) {
+            const origGetSettings = track.getSettings ? track.getSettings.bind(track) : () => ({});
+            const origGetCapabilities = track.getCapabilities ? track.getCapabilities.bind(track) : () => ({});
+
+            track.getSettings = () => Object.assign({}, origGetSettings(), {
+                deviceId: 'virtual-camera-01',
+                groupId: 'virtual-camera-group',
+                width: cv.width,
+                height: cv.height,
+                frameRate: 30,
+                facingMode: 'user',
+                aspectRatio: Number((cv.width / cv.height).toFixed(4))
+            });
+
+            track.getCapabilities = () => Object.assign({}, origGetCapabilities(), {
+                width: { min: 240, max: 1920 },
+                height: { min: 240, max: 1920 },
+                frameRate: { min: 15, max: 60 },
+                facingMode: ['user', 'environment']
+            });
+
             try {
                 Object.defineProperty(track, 'label', {
-                    get: () => 'Back Camera',
+                    get: () => 'Front Camera',
                     configurable: true
                 });
             } catch (_) {}
@@ -101,7 +152,12 @@
                 isV = false;
                 const i = new Image();
                 i.onload = () => {
-                    media = i;
+                    const normalizada = normalizarImagem(i);
+                    normalizada.onload = () => {
+                        media = normalizada;
+                        aplicarNosVideosExistentes();
+                    };
+                    media = normalizada;
                     aplicarNosVideosExistentes();
                 };
                 i.src = url;
@@ -125,11 +181,10 @@
 
         if (media) {
             st.t += 0.04;
-            const mw = isV ? v.videoWidth : media.width;
-            const mh = isV ? v.videoHeight : media.height;
+            const mw = isV ? v.videoWidth : (media.naturalWidth || media.width);
+            const mh = isV ? v.videoHeight : (media.naturalHeight || media.height);
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                // Movimento circular/elíptico suave
                 const movX = st.live ? Math.cos(st.t) * 6 : 0;
                 const movY = st.live ? Math.sin(st.t) * 8 : 0;
                 cx.save();
@@ -139,7 +194,6 @@
                 cx.restore();
             }
 
-            // Sobreposição variável de luz branca aumentada um pouco mais, ainda sutil
             const ondaLuz = 0.08 + Math.sin(st.t * 1.4) * 0.025 + Math.sin(st.t * 3.1) * 0.012;
             const alphaLuz = Math.max(0.035, ondaLuz).toFixed(4);
             cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
@@ -149,29 +203,52 @@
     }
 
     const patchMediaDevices = (md) => {
-        if (!md || !md.getUserMedia || md._h) return;
+        if (!md || md._h) return;
         md._h = true;
 
-        const gUM = md.getUserMedia.bind(md);
-        const wrapped = async (c) => {
-            injetarPainel();
-            if (!loopStarted) loop();
+        if (md.getUserMedia) {
+            const gUM = md.getUserMedia.bind(md);
+            const wrapped = async (c) => {
+                injetarPainel();
+                if (!loopStarted) loop();
 
-            if (c && c.video) {
-                const stream = getCanvasStream();
-                if (stream) return stream;
+                if (c && c.video) {
+                    aplicarConstraintsNoCanvas(c);
+                    const stream = getCanvasStream();
+                    if (stream) return stream;
+                }
+                return gUM(c);
+            };
+
+            try {
+                Object.defineProperty(md, 'getUserMedia', {
+                    value: wrapped,
+                    configurable: true,
+                    writable: true
+                });
+            } catch (_) {
+                md.getUserMedia = wrapped;
             }
-            return gUM(c);
-        };
+        }
 
-        try {
-            Object.defineProperty(md, 'getUserMedia', {
-                value: wrapped,
-                configurable: true,
-                writable: true
-            });
-        } catch (_) {
-            md.getUserMedia = wrapped;
+        if (md.enumerateDevices) {
+            const origEnum = md.enumerateDevices.bind(md);
+            md.enumerateDevices = async () => {
+                const devices = await origEnum().catch(() => []);
+                const temVideo = devices.some((d) => d.kind === 'videoinput');
+                if (temVideo) return devices;
+
+                return [
+                    ...devices,
+                    {
+                        deviceId: 'virtual-camera-01',
+                        groupId: 'virtual-camera-group',
+                        kind: 'videoinput',
+                        label: 'Front Camera',
+                        toJSON() { return this; }
+                    }
+                ];
+            };
         }
     };
 
