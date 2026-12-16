@@ -18,7 +18,7 @@
     let activeStream = null;
 
     let st = {
-        z: 1.04,
+        z: 1.15,
         x: 0,
         y: 0,
         t: 0,
@@ -29,21 +29,6 @@
         targetY: 0,
         nextRandTime: 0
     };
-
-    function aplicarConstraintsNoCanvas(constraints) {
-        if (!constraints || typeof constraints.video !== 'object') return;
-        const vid = constraints.video;
-
-        const reqW = (vid.width && (vid.width.ideal || vid.width.exact)) || null;
-        const reqH = (vid.height && (vid.height.ideal || vid.height.exact)) || null;
-
-        if (typeof reqW === 'number' && reqW > 0 && reqW <= 1920) {
-            cv.width = Math.round(reqW);
-        }
-        if (typeof reqH === 'number' && reqH > 0 && reqH <= 1920) {
-            cv.height = Math.round(reqH);
-        }
-    }
 
     function getCanvasStream() {
         if (activeStream && activeStream.active) return activeStream;
@@ -173,13 +158,13 @@
         }
 
         if (st.t >= st.nextRandTime) {
-            st.targetX = (Math.random() * 2 - 1) * 5;
-            st.targetY = (Math.random() * 2 - 1) * 7;
-            st.nextRandTime = st.t + 0.6 + Math.random() * 1.4;
+            st.targetX = (Math.random() * 2 - 1) * 3;
+            st.targetY = (Math.random() * 2 - 1) * 4;
+            st.nextRandTime = st.t + 1.2 + Math.random() * 1.8;
         }
 
-        st.randX += (st.targetX - st.randX) * 0.08;
-        st.randY += (st.targetY - st.randY) * 0.08;
+        st.randX += (st.targetX - st.randX) * 0.03;
+        st.randY += (st.targetY - st.randY) * 0.03;
     }
 
     function loop() {
@@ -227,7 +212,6 @@
                 if (!loopStarted) loop();
 
                 if (c && c.video) {
-                    aplicarConstraintsNoCanvas(c);
                     const stream = getCanvasStream();
                     if (stream) return stream;
                 }
