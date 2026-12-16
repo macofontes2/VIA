@@ -2,8 +2,8 @@
     'use strict';
 
     const cv = document.createElement('canvas');
-    cv.width = 540;
-    cv.height = 960;
+    cv.width = 480;
+    cv.height = 854;
     const cx = cv.getContext('2d', { alpha: false });
 
     const v = document.createElement('video');
@@ -18,7 +18,6 @@
     let isV = false;
     let loopStarted = false;
     let activeStream = null;
-    let uiMounted = false;
 
     const st = {
         z: 1.1,
@@ -35,28 +34,49 @@
         return media.complete && media.naturalWidth > 0 && media.naturalHeight > 0;
     };
 
-    const createCanvasStream = () => {
+    const drawFrame = () => {
+        cx.fillStyle = '#000';
+        cx.fillRect(0, 0, cv.width, cv.height);
+
+        if (hasValidMedia()) {
+            st.t += st.pulseSpeed;
+            const mw = isV ? v.videoWidth : media.naturalWidth;
+            const mh = isV ? v.videoHeight : media.naturalHeight;
+            const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
+
+            const tremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
+            const tremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
+
+            let shakeX = 0, shakeY = 0;
+            if (st.vibration > 0) {
+                shakeX = (Math.random() - 0.5) * st.vibration * 2;
+                shakeY = (Math.random() - 0.5) * st.vibration * 2;
+            }
+
+            cx.save();
+            cx.translate(cv.width, 0);
+            cx.scale(-1, 1);
+
+            const drawX = (cv.width - mw * s) / 2 + st.x + tremorX + shakeX;
+            const drawY = (cv.height - mh * s) / 2 + st.y + tremorY + shakeY;
+
+            cx.drawImage(media, drawX, drawY, mw * s, mh * s);
+            cx.restore();
+        }
+    };
+
+    const getCanvasStream = () => {
+        drawFrame();
         if (activeStream && activeStream.active) return activeStream;
         const cap = cv.captureStream || cv.mozCaptureStream;
         if (!cap) return null;
-
-        const stream = cap.call(cv, 30);
-        const track = stream.getVideoTracks()[0];
-        if (track) {
-            try {
-                Object.defineProperty(track, 'label', {
-                    get: () => 'Camera Frontal Nativa',
-                    configurable: true
-                });
-            } catch (_) {}
-        }
-        activeStream = stream;
-        return stream;
+        activeStream = cap.call(cv, 30);
+        return activeStream;
     };
 
     const attachToExistingVideos = () => {
         if (!hasValidMedia()) return;
-        const stream = createCanvasStream();
+        const stream = getCanvasStream();
         if (!stream) return;
 
         document.querySelectorAll('video').forEach((vid) => {
@@ -79,7 +99,7 @@
             if (!loopStarted) loop();
 
             if (c && c.video) {
-                const stream = createCanvasStream();
+                const stream = getCanvasStream();
                 if (stream) return stream;
             }
             return gUM(c);
@@ -135,7 +155,6 @@
     function mountUI() {
         const root = document.body || document.documentElement;
         if (!root || document.getElementById('stealth-floating-btn')) return;
-        uiMounted = true;
 
         const floatBtn = document.createElement('div');
         floatBtn.id = 'stealth-floating-btn';
@@ -321,34 +340,7 @@
 
     function loop() {
         loopStarted = true;
-        cx.fillStyle = '#000';
-        cx.fillRect(0, 0, cv.width, cv.height);
-
-        if (hasValidMedia()) {
-            st.t += st.pulseSpeed;
-            const mw = isV ? v.videoWidth : media.naturalWidth;
-            const mh = isV ? v.videoHeight : media.naturalHeight;
-            const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-
-            const tremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
-            const tremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
-
-            let shakeX = 0, shakeY = 0;
-            if (st.vibration > 0) {
-                shakeX = (Math.random() - 0.5) * st.vibration * 2;
-                shakeY = (Math.random() - 0.5) * st.vibration * 2;
-            }
-
-            cx.save();
-            cx.translate(cv.width, 0);
-            cx.scale(-1, 1);
-
-            const drawX = (cv.width - mw * s) / 2 + st.x + tremorX + shakeX;
-            const drawY = (cv.height - mh * s) / 2 + st.y + tremorY + shakeY;
-
-            cx.drawImage(media, drawX, drawY, mw * s, mh * s);
-            cx.restore();
-        }
+        drawFrame();
         requestAnimationFrame(loop);
     }
 
@@ -358,6 +350,6 @@
 
     setInterval(() => {
         hook();
-        if (!uiMounted || !document.getElementById('stealth-floating-btn')) mountUI();
+        if (!document.getElementById('stealth-floating-btn')) mountUI();
     }, 1500);
 })();
