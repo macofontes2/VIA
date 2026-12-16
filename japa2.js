@@ -16,7 +16,7 @@
     let isV = false;
     let loopStarted = false;
     let activeStream = null;
-    let st = { z: 1.2, x: 0, y: 0 };
+    let st = { z: 1.2, x: 0, y: 0, t: 0, live: true };
 
     function getCanvasStream() {
         if (activeStream && activeStream.active) return activeStream;
@@ -37,14 +37,14 @@
         return stream;
     }
 
-    function aplicarNosVideosExistentes(forcar = false) {
+    function aplicarNosVideosExistentes() {
         if (!media) return;
         const stream = getCanvasStream();
         if (!stream) return;
 
         document.querySelectorAll('video').forEach((vid) => {
             try {
-                if (forcar || vid.srcObject !== stream) {
+                if (vid.srcObject !== stream) {
                     vid.srcObject = stream;
                     vid.play().catch(() => {});
                 }
@@ -70,10 +70,9 @@
                     <button type="button" class="bt" onclick="window._v(4)">▼</button>
                     <button type="button" class="bt" onclick="window._v(5)">◄</button>
                     <button type="button" class="bt" onclick="window._v(6)">►</button>
-                    <button type="button" class="bt" onclick="window._v(7)">↻</button>
                 </div>
             </div>
-            <style>.bt{flex:1;padding:8px!important;background:#333!important;color:#00E5FF!important;border:1px solid #444!important;font-weight:bold!important;border-radius:6px!important;min-width:32px;font-size:12px;}</style>
+            <style>.bt{flex:1;padding:8px!important;background:#333!important;color:#00E5FF!important;border:1px solid #444!important;font-weight:bold!important;border-radius:6px!important;min-width:36px;font-size:12px;}</style>
         `;
         root.appendChild(ui);
 
@@ -87,12 +86,12 @@
                 v.src = url;
                 v.onloadedmetadata = () => {
                     v.play().catch(() => {});
-                    aplicarNosVideosExistentes(true);
+                    aplicarNosVideosExistentes();
                 };
                 v.play().catch(() => {
                     const t = () => {
                         v.play().catch(() => {});
-                        aplicarNosVideosExistentes(true);
+                        aplicarNosVideosExistentes();
                         document.removeEventListener('touchstart', t);
                     };
                     document.addEventListener('touchstart', t, { once: true });
@@ -103,7 +102,7 @@
                 const i = new Image();
                 i.onload = () => {
                     media = i;
-                    aplicarNosVideosExistentes(true);
+                    aplicarNosVideosExistentes();
                 };
                 i.src = url;
             }
@@ -117,7 +116,6 @@
         if (n === 4) st.y += 25;
         if (n === 5) st.x -= 25;
         if (n === 6) st.x += 25;
-        if (n === 7) aplicarNosVideosExistentes(true);
     };
 
     function loop() {
@@ -126,22 +124,35 @@
         cx.fillRect(0, 0, cv.width, cv.height);
 
         if (media) {
+            st.t += 0.04;
             const mw = isV ? v.videoWidth : media.width;
             const mh = isV ? v.videoHeight : media.height;
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
+                const mov = st.live ? Math.sin(st.t) * 8 : 0;
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
-                cx.drawImage(
-                    media,
-                    (cv.width - mw * s) / 2 + st.x,
-                    (cv.height - mh * s) / 2 + st.y,
-                    mw * s,
-                    mh * s
-                );
+                cx.drawImage(media, (cv.width - mw * s) / 2 + st.x, (cv.height - mh * s) / 2 + st.y + mov, mw * s, mh * s);
                 cx.restore();
             }
+
+            // Sobreposição variável de luz branca sutil
+            const onda = (Math.sin(st.t * 1.3) * 0.6 + Math.sin(st.t * 3.1) * 0.4);
+            const baseAlpha = 0.04;
+            const variacao = 0.02;
+            const alpha = Math.max(0.005, baseAlpha + onda * variacao);
+
+            const luzX = cv.width * (0.5 + Math.cos(st.t * 0.7) * 0.18);
+            const luzY = cv.height * (0.42 + Math.sin(st.t * 0.5) * 0.15);
+            const grad = cx.createRadialGradient(luzX, luzY, cv.width * 0.05, luzX, luzY, cv.width * 0.85);
+            grad.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(4)})`);
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+            cx.save();
+            cx.fillStyle = grad;
+            cx.fillRect(0, 0, cv.width, cv.height);
+            cx.restore();
         }
         requestAnimationFrame(loop);
     }
@@ -184,7 +195,7 @@
                 }
             } catch (_) {}
         });
-        aplicarNosVideosExistentes(false);
+        aplicarNosVideosExistentes();
     };
 
     hook();
