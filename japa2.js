@@ -16,19 +16,7 @@
     let isV = false;
     let loopStarted = false;
     let activeStream = null;
-
-    let st = {
-        z: 1.08,
-        x: 0,
-        y: 0,
-        t: 0,
-        live: true,
-        randX: 0,
-        randY: 0,
-        targetX: 0,
-        targetY: 0,
-        nextRandTime: 0
-    };
+    let st = { z: 1.12, x: 0, y: 0, t: 0, live: true };
 
     function getCanvasStream() {
         if (activeStream && activeStream.active) return activeStream;
@@ -130,23 +118,6 @@
         if (n === 6) st.x += 25;
     };
 
-    function atualizarMovimentoAleatorio() {
-        if (!st.live) {
-            st.randX += (0 - st.randX) * 0.1;
-            st.randY += (0 - st.randY) * 0.1;
-            return;
-        }
-
-        if (st.t >= st.nextRandTime) {
-            st.targetX = (Math.random() * 2 - 1) * 3.5;
-            st.targetY = (Math.random() * 2 - 1) * 4.5;
-            st.nextRandTime = st.t + 0.9 + Math.random() * 1.5;
-        }
-
-        st.randX += (st.targetX - st.randX) * 0.045;
-        st.randY += (st.targetY - st.randY) * 0.045;
-    }
-
     function loop() {
         loopStarted = true;
         cx.fillStyle = '#000';
@@ -154,28 +125,26 @@
 
         if (media) {
             st.t += 0.04;
-            atualizarMovimentoAleatorio();
-
             const mw = isV ? v.videoWidth : (media.naturalWidth || media.width);
             const mh = isV ? v.videoHeight : (media.naturalHeight || media.height);
             if (mw > 0 && mh > 0) {
                 const s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                const microX = st.live ? Math.sin(st.t * 1.7) * 1.2 : 0;
-                const microY = st.live ? Math.cos(st.t * 1.3) * 1.5 : 0;
+                const movX = st.live ? Math.cos(st.t) * 4 : 0;
+                const movY = st.live ? Math.sin(st.t) * 5 : 0;
                 cx.save();
                 cx.translate(cv.width, 0);
                 cx.scale(-1, 1);
                 cx.drawImage(
                     media,
-                    (cv.width - mw * s) / 2 + st.x + st.randX + microX,
-                    (cv.height - mh * s) / 2 + st.y + st.randY + microY,
+                    (cv.width - mw * s) / 2 + st.x + movX,
+                    (cv.height - mh * s) / 2 + st.y + movY,
                     mw * s,
                     mh * s
                 );
                 cx.restore();
             }
 
-            const ondaLuz = 0.06 + Math.sin(st.t * 1.2) * 0.018 + Math.sin(st.t * 2.7) * 0.008;
+            const ondaLuz = 0.06 + Math.sin(st.t * 1.4) * 0.02 + Math.sin(st.t * 3.1) * 0.01;
             const alphaLuz = Math.max(0.025, ondaLuz).toFixed(4);
             cx.fillStyle = `rgba(255, 255, 255, ${alphaLuz})`;
             cx.fillRect(0, 0, cv.width, cv.height);
