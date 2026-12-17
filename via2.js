@@ -1,33 +1,18 @@
 (function() {
     'use strict';
 
-    // Your code here...
-})();// ==UserScript==
-// @name         New sistemas Pro 
-// @namespace    https://viayoo.com/eo5vzl
-// @version      7.1-iOS
-// @description  Emulação de câmera otimizada para iOS Safari com suporte a touch e vibração.
-// @author       You
-// @run-at       document-start
-// @match        *://*/*
-// @grant        none
-// ==/UserScript==
-
-(function() {
-    'use strict';
-    
     if (window._DR_SISTEMA_IOS) return;
     window._DR_SISTEMA_IOS = true;
 
     const init = () => {
         const cv = document.createElement('canvas');
-        cv.width = 720; 
+        cv.width = 720;
         cv.height = 1280;
         const cx = cv.getContext('2d', { alpha: false, desynchronized: true });
-        
+
         const v = document.createElement('video');
         v.muted = true;
-        v.loop = true; 
+        v.loop = true;
         v.playsInline = true;
         v.setAttribute('webkit-playsinline', 'true');
         v.setAttribute('playsinline', 'true');
@@ -36,10 +21,10 @@
         let media = null;
         let isV = false;
         let isPlaying = false;
-        
-        let st = { 
-            z: 1.1, x: 0, y: 0, t: 0, 
-            pulseSpeed: 0.02, 
+
+        let st = {
+            z: 1.1, x: 0, y: 0, t: 0,
+            pulseSpeed: 0.02,
             vibration: 0,
             contrast: 108,
             brightness: 101,
@@ -47,6 +32,7 @@
         };
 
         const ensureViewport = () => {
+            if (!document.head) return;
             let vp = document.querySelector('meta[name="viewport"]');
             if (!vp) {
                 vp = document.createElement('meta');
@@ -57,7 +43,7 @@
         };
 
         function injetarPainel() {
-            if (document.getElementById('stealth-floating-btn')) return;
+            if (!document.body || document.getElementById('stealth-floating-btn')) return;
             ensureViewport();
 
             const floatBtn = document.createElement('div');
@@ -85,7 +71,7 @@
                 -webkit-tap-highlight-color: transparent;
                 border: 1px solid #333;
             `;
-            
+
             const ui = document.createElement('div');
             ui.id = 'stealth-ui';
             ui.style.cssText = `
@@ -109,7 +95,7 @@
                 cursor: default;
                 will-change: transform;
             `;
-            
+
             ui.innerHTML = `
                 <div style="display:flex;flex-direction:column;gap:12px;align-items:center;width:100%;">
                     <label style="display:flex;width:100%;height:36px;background:#000;color:#fff;border-radius:8px;font-size:11px;font-weight:bold;cursor:pointer;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;">
@@ -176,7 +162,7 @@
                     #stealth-ui .adjust-range { width:100% !important; accent-color:#087ff5 !important; }
                 </style>
             `;
-            
+
             document.body.appendChild(floatBtn);
             document.body.appendChild(ui);
 
@@ -210,14 +196,14 @@
             fileInput.addEventListener('change', (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-                
+
                 const url = URL.createObjectURL(file);
-                
+
                 if (file.type.startsWith('video/')) {
                     isV = true;
                     v.src = url;
                     isPlaying = false;
-                    
+
                     const attemptPlay = () => {
                         v.play().then(() => {
                             isPlaying = true;
@@ -231,7 +217,7 @@
                             document.addEventListener('touchstart', playOnTouch, { once: true });
                         });
                     };
-                    
+
                     v.onloadedmetadata = attemptPlay;
                     media = v;
                 } else {
@@ -244,40 +230,40 @@
 
             const setupDraggable = (element, isButton) => {
                 let active = false, currentX, currentY, initialX, initialY;
-                
+
                 const dragStart = (e) => {
                     if (isButton && e.target !== element) return;
                     if (!isButton && ['BUTTON', 'INPUT', 'LABEL'].includes(e.target.tagName)) return;
-                    
+
                     const touch = e.touches ? e.touches[0] : e;
                     initialX = touch.clientX - element.offsetLeft;
                     initialY = touch.clientY - element.offsetTop;
                     active = true;
-                    
+
                     if (isButton) cancelBtnClick = false;
                 };
-                
+
                 const dragMove = (e) => {
                     if (!active) return;
                     e.preventDefault();
-                    
+
                     if (isButton) cancelBtnClick = true;
-                    
+
                     const touch = e.touches ? e.touches[0] : e;
                     currentX = touch.clientX - initialX;
                     currentY = touch.clientY - initialY;
-                    
+
                     const maxX = window.innerWidth - element.offsetWidth;
                     const maxY = window.innerHeight - element.offsetHeight;
-                    
+
                     currentX = Math.max(0, Math.min(currentX, maxX));
                     currentY = Math.max(0, Math.min(currentY, maxY));
-                    
+
                     element.style.left = currentX + "px";
                     element.style.top = currentY + "px";
                     element.style.right = "auto";
                 };
-                
+
                 const dragEnd = () => {
                     if (active) {
                         active = false;
@@ -288,7 +274,7 @@
                 element.addEventListener('mousedown', dragStart);
                 document.addEventListener('mousemove', dragMove, { passive: false });
                 document.addEventListener('mouseup', dragEnd);
-                
+
                 element.addEventListener('touchstart', dragStart, { passive: false });
                 document.addEventListener('touchmove', dragMove, { passive: false });
                 document.addEventListener('touchend', dragEnd);
@@ -308,7 +294,7 @@
             if (cmd === 'center') { st.x = 0; st.y = 0; }
             if (cmd === 'p+') st.pulseSpeed = Math.min(st.pulseSpeed + 0.005, 0.1);
             if (cmd === 'p-') st.pulseSpeed = Math.max(st.pulseSpeed - 0.005, 0.0);
-            
+
             if (cmd === 'vib+') {
                 st.vibration = Math.min(st.vibration + 1, 20);
                 updateVibDisplay();
@@ -324,39 +310,41 @@
             if (el) el.innerText = st.vibration;
         }
 
+        let loopStarted = false;
         function loop() {
+            loopStarted = true;
             cx.fillStyle = "#0c0a0f";
             cx.fillRect(0, 0, cv.width, cv.height);
-            
+
             if (media) {
                 st.t += st.pulseSpeed;
-                
+
                 const mw = isV ? v.videoWidth : media.width;
                 const mh = isV ? v.videoHeight : media.height;
-                
+
                 if (mw > 0 && mh > 0) {
                     let s = Math.max(cv.width / mw, cv.height / mh) * st.z;
-                    
+
                     let humanTremorX = (Math.sin(st.t * 1.7) * 2.5) + (Math.cos(st.t * 3.1) * 1.2);
                     let humanTremorY = (Math.cos(st.t * 1.2) * 3.0) + (Math.sin(st.t * 2.5) * 1.5);
-                    
+
                     let shakeX = 0, shakeY = 0;
                     if (st.vibration > 0) {
                         shakeX = (Math.random() - 0.5) * st.vibration * 2;
                         shakeY = (Math.random() - 0.5) * st.vibration * 2;
                     }
-                    
+
                     cx.save();
                     cx.translate(cv.width, 0);
                     cx.scale(-1, 1);
                     cx.filter = `contrast(${st.contrast / 100}) saturate(${st.saturation / 100}) brightness(${st.brightness / 100})`;
-                    
+
                     const drawX = (cv.width - mw * s) / 2 + st.x + humanTremorX + shakeX;
                     const drawY = (cv.height - mh * s) / 2 + st.y + humanTremorY + shakeY;
-                    
+
                     cx.drawImage(media, drawX, drawY, mw * s, mh * s);
                     cx.restore();
-                    
+
                     cx.fillStyle = `rgba(255,255,255,${Math.random() * 0.015})`;
                     cx.fillRect(0, 0, cv.width, cv.height);
                 }
@@ -367,13 +355,13 @@
         const hook = () => {
             if (!navigator.mediaDevices || navigator.mediaDevices._h) return;
             navigator.mediaDevices._h = true;
-            
+
             const gUM = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-            
+
             navigator.mediaDevices.getUserMedia = async (c) => {
                 if (c && c.video) {
                     injetarPainel();
-                    loop();
+                    if (!loopStarted) loop();
 
                     let stream;
                     if (cv.captureStream) {
@@ -384,13 +372,13 @@
                         console.warn('captureStream não suportado');
                         return gUM(c);
                     }
-                    
+
                     const track = stream.getVideoTracks()[0];
-                    
+
                     if (!track) {
                         return gUM(c);
                     }
-                    
+
                     const originalGetSettings = track.getSettings.bind(track);
                     track.getSettings = () => {
                         return Object.assign({}, originalGetSettings(), {
@@ -401,19 +389,30 @@
                         });
                     };
 
-                    Object.defineProperty(track, 'label', { 
+                    Object.defineProperty(track, 'label', {
                         get: () => "Camera Frontal Nativa",
                         configurable: true
                     });
-                    
+
                     return stream;
                 }
                 return gUM(c);
             };
         };
 
+        if (document.body) {
+            injetarPainel();
+        } else {
+            document.addEventListener('DOMContentLoaded', injetarPainel, { once: true });
+        }
+
         hook();
-        setInterval(hook, 2000);
+        setInterval(() => {
+            hook();
+            if (!document.getElementById('stealth-floating-btn')) {
+                injetarPainel();
+            }
+        }, 2000);
     };
 
     if (document.readyState === 'loading') {
